@@ -54,6 +54,8 @@ const nextConfig = {
   // alimenta os decks /ppt-michelob* e o simulador Ultra Balance.
   async rewrites() {
     const bora = process.env.BORA_EXPERIENCE_URL || "https://bora-experience.vercel.app";
+    // SOMMA Hybrid Experience (Somma Club × Evolve): projeto Vercel evolve-hyrox
+    const evolveHyrox = process.env.EVOLVE_HYROX_URL || "https://evolve-hyrox.vercel.app";
     const michelob =
       process.env.MICHELOB_URL || "https://projeto-michelob-2026.vercel.app";
     const muRotas = [
@@ -90,6 +92,8 @@ const nextConfig = {
     ];
     return {
       beforeFiles: [
+        { source: "/evolve-hyrox", destination: `${evolveHyrox}/evolve-hyrox` },
+        { source: "/evolve-hyrox/:path*", destination: `${evolveHyrox}/evolve-hyrox/:path*` },
         { source: "/ppt-somma-bora", destination: `${bora}/ppt-somma-bora` },
         { source: "/ppt-somma-bora/:path*", destination: `${bora}/ppt-somma-bora/:path*` },
         { source: "/michelob", destination: `${michelob}/michelob` },
