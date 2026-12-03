@@ -429,14 +429,18 @@ export function CheckInApp({ slug, eventoInicial }: { slug?: string; eventoInici
                       </Linha>
                     ))}
                     {extras.marcas?.length ? (
-                      <div className="flex items-center justify-center gap-7 border-t border-[var(--ck-sep)] px-4 py-4" aria-label="Marcas do evento">
+                      <div
+                        className="grid items-center justify-items-center gap-3 border-t border-[var(--ck-sep)] px-4 py-4"
+                        style={{ gridTemplateColumns: `repeat(${extras.marcas.length}, minmax(0, 1fr))` }}
+                        aria-label="Marcas do evento"
+                      >
                         {extras.marcas.map(m => (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
                             key={m.nome}
                             src={m.logo}
                             alt={m.nome}
-                            className={m.nome === 'Red Bull' ? 'h-11 w-auto' : 'h-6 w-auto max-w-[96px] object-contain'}
+                            className={m.alta ? 'h-11 w-auto max-w-full object-contain' : 'h-6 w-auto max-w-full object-contain'}
                           />
                         ))}
                       </div>
