@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { EVENT_CAPACITY, TICKET_PRICE, distanciasLabel, EVENT_TIME, EVENT } from "@/lib/sunday-social-run/event.config";
 
@@ -7,20 +9,16 @@ export const contentType = "image/png";
 
 /**
  * Imagem social gerada em código, para não sair de sincronia com o config: se o
- * preço ou a capacidade mudarem lá, o card do WhatsApp muda junto. Se o fetch da
- * fonte falhar, o ImageResponse cai na fonte embutida — a imagem sai, só com
- * menos caráter.
+ * preço ou a capacidade mudarem lá, o card do WhatsApp muda junto.
+ *
+ * A fonte fica no repo (fonts/, Bricolage Grotesque 800, licença OFL). Antes ela
+ * vinha do Google Fonts na hora do build; quando o download falhava, a imagem
+ * ficava sem nenhuma fonte e derrubava o deploy inteiro (03/12/2026).
  */
 async function carregarFonte(): Promise<ArrayBuffer | null> {
   try {
-    const css = await fetch(
-      "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@800&display=swap",
-      { headers: { "User-Agent": "Mozilla/5.0" } }
-    ).then((r) => r.text());
-
-    const url = css.match(/src:\s*url\((https:\/\/[^)]+\.(?:ttf|woff))\)/)?.[1];
-    if (!url) return null;
-    return await fetch(url).then((r) => r.arrayBuffer());
+    const buf = await readFile(join(process.cwd(), "app/sunday-social-run/fonts/BricolageGrotesque-ExtraBold.ttf"));
+    return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer;
   } catch {
     return null;
   }
