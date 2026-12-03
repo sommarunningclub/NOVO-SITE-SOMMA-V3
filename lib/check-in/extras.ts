@@ -18,6 +18,12 @@ export type ExtrasEvento = {
   chamada?: { selo: string; titulo: string; texto: string }
   solidario?: {
     instituicao: string
+    /** Perfil no Instagram, sem @. */
+    instagram?: string
+    /** Logo da instituição (fundo branco). */
+    logo?: string
+    /** Ícone do brinquedo. */
+    icone?: string
     titulo: string
     texto: string
     /** Pergunta do passo do café: a pessoa marca se vai levar. */
@@ -29,11 +35,15 @@ export type ExtrasEvento = {
     itens: ItemCafe[]
   }
   /** O que vai ter no dia, em linhas curtas. */
-  destaques?: { rotulo: string; detalhe?: string }[]
+  destaques?: { rotulo: string; detalhe?: string; logo?: string }[]
+  /** Marcas do evento, mostradas no fim do bloco "Vai ter". */
+  marcas?: { nome: string; logo: string }[]
 }
 
 /** id do item "Outros" (texto livre). */
 export const ITEM_OUTROS = 'outros'
+
+const ASSETS = '/check-in/somma-day-1205'
 
 const SOMMA_DAY_2026_12_05: ExtrasEvento = {
   chamada: {
@@ -43,10 +53,13 @@ const SOMMA_DAY_2026_12_05: ExtrasEvento = {
       'Vamos fechar 2026 correndo juntos e fazer o Natal de outras crianças ser melhor. Traga um brinquedo e um item para o nosso café.',
   },
   solidario: {
-    instituicao: 'Amor a Quem',
+    instituicao: 'Amor Aquém',
+    instagram: 'amor.aquem',
+    logo: `${ASSETS}/amor-aquem.png`,
+    icone: `${ASSETS}/brinquedo.svg`,
     titulo: 'Traga um brinquedo',
     texto:
-      'Vamos arrecadar brinquedos para a Amor a Quem. Pode ser usado, só precisa estar em bom estado. A própria instituição recolhe tudo no sábado, durante o evento.',
+      'Vamos arrecadar brinquedos para a Amor Aquém, que transforma a vida da Comunidade Santa Luzia, na Estrutural. Pode ser usado, só precisa estar em bom estado. A própria instituição recolhe tudo no sábado, durante o evento.',
     pergunta: 'Vou levar um brinquedo',
   },
   cafe: {
@@ -68,11 +81,21 @@ const SOMMA_DAY_2026_12_05: ExtrasEvento = {
     ],
   },
   destaques: [
-    { rotulo: 'Red Bull para todo mundo' },
-    { rotulo: 'Eletrólitos da Dobro' },
+    { rotulo: 'Red Bull para todo mundo', logo: `${ASSETS}/redbull.png` },
+    { rotulo: 'Eletrólitos da Dobro', logo: `${ASSETS}/dobro.png` },
     { rotulo: 'Fit Dance com a Ivone' },
     { rotulo: 'Café da Comunidade', detalhe: 'cada um leva um item' },
   ],
+  marcas: [
+    { nome: 'Evolve', logo: `${ASSETS}/evolve.svg` },
+    { nome: 'Red Bull', logo: `${ASSETS}/redbull.png` },
+    { nome: 'Dobro', logo: `${ASSETS}/dobro.png` },
+  ],
+}
+
+/** Link do Instagram a partir do usuário (só letras, números, ponto e _). */
+export function linkInstagram(usuario: string | null | undefined): string | null {
+  return usuario && /^[a-z0-9._]{1,30}$/i.test(usuario) ? `https://www.instagram.com/${usuario}/` : null
 }
 
 const POR_EVENTO: Record<string, ExtrasEvento> = {

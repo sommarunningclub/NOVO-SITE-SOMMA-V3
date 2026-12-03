@@ -5,6 +5,7 @@ import { Suspense } from 'react'
 import { motion } from 'framer-motion'
 import { ArrowUpRight, Calendar, Check, Clock, Coffee, Gift, MapPin, Users } from 'lucide-react'
 import { BarraNav, Grupo, IconeQuadrado, Linha } from '../_components/ios'
+import { linkInstagram } from '@/lib/check-in/extras'
 
 function CheckInSucessoContent() {
   const searchParams = useSearchParams()
@@ -20,6 +21,7 @@ function CheckInSucessoContent() {
   const cafeNome = searchParams.get('cafe_nome') || 'Café da Comunidade'
   const solidario = searchParams.get('solidario') || ''
   const levaBrinquedo = searchParams.get('brinquedo') === '1'
+  const solidarioIg = linkInstagram(searchParams.get('solidario_ig'))
 
   const formatarHorario = (h: string) => {
     const [hr, min] = h.split(':')
@@ -108,6 +110,16 @@ function CheckInSucessoContent() {
                 ? `Obrigado! Não esquece o brinquedo no sábado: a ${solidario} recolhe tudo lá no evento.`
                 : `Se puder, traga um brinquedo em bom estado (pode ser usado) para a ${solidario}. Vamos fazer o Natal de outras crianças ser melhor.`}
             </p>
+            {solidarioIg ? (
+              <a
+                href={solidarioIg}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-2 inline-flex items-center gap-1 text-[15px] font-medium text-[#FF6482] underline underline-offset-2"
+              >
+                Conheça a {solidario} no Instagram <ArrowUpRight className="h-4 w-4" />
+              </a>
+            ) : null}
           </div>
         ) : null}
 
