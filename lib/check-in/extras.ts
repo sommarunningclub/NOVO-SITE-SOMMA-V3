@@ -39,7 +39,7 @@ export type ExtrasEvento = {
   /** O que vai ter no dia, em linhas curtas. */
   destaques?: { rotulo: string; detalhe?: string; logo?: string }[]
   /** Marcas do evento, mostradas no fim do bloco "Vai ter". */
-  marcas?: { nome: string; logo: string }[]
+  marcas?: { nome: string; logo: string; /** Logo empilhado ou vertical, mostrado mais alto. */ alta?: boolean }[]
 }
 
 /** id do item "Outros" (texto livre). */
@@ -97,8 +97,9 @@ const SOMMA_DAY_2026_12_05: ExtrasEvento = {
   ],
   marcas: [
     { nome: 'Evolve', logo: `${ASSETS}/evolve.svg` },
-    { nome: 'Red Bull', logo: `${ASSETS}/redbull.png` },
+    { nome: 'Red Bull', logo: `${ASSETS}/redbull.png`, alta: true },
     { nome: 'Dobro', logo: `${ASSETS}/dobro.png` },
+    { nome: 'Estamina Recovery', logo: `${ASSETS}/estamina.png`, alta: true },
   ],
 }
 
