@@ -5,7 +5,8 @@ import { Suspense } from 'react'
 import { motion } from 'framer-motion'
 import { ArrowUpRight, Calendar, Check, Clock, Coffee, Gift, MapPin, Users } from 'lucide-react'
 import { BarraNav, Grupo, IconeQuadrado, Linha } from '../_components/ios'
-import { linkInstagram } from '@/lib/check-in/extras'
+import { extrasDoEvento, linkInstagram } from '@/lib/check-in/extras'
+import { CartaoApadrinhar } from '../_components/Apadrinhar'
 
 function CheckInSucessoContent() {
   const searchParams = useSearchParams()
@@ -22,6 +23,7 @@ function CheckInSucessoContent() {
   const solidario = searchParams.get('solidario') || ''
   const levaBrinquedo = searchParams.get('brinquedo') === '1'
   const solidarioIg = linkInstagram(searchParams.get('solidario_ig'))
+  const apadrinhar = extrasDoEvento(searchParams.get('evento_id'))?.solidario?.apadrinhar
 
   const formatarHorario = (h: string) => {
     const [hr, min] = h.split(':')
@@ -122,6 +124,8 @@ function CheckInSucessoContent() {
             ) : null}
           </div>
         ) : null}
+
+        {apadrinhar ? <CartaoApadrinhar className="mt-5" apadrinhar={apadrinhar} /> : null}
 
         <div className="mt-5 rounded-[12px] bg-[#FF9F0A]/10 px-4 py-3">
           <p className="text-[13px] font-semibold uppercase tracking-[0.04em] text-[#FF9F0A]">Importante</p>

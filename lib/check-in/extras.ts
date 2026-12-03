@@ -24,6 +24,8 @@ export type ExtrasEvento = {
     logo?: string
     /** Ícone do brinquedo. */
     icone?: string
+    /** Campanha de apadrinhamento de cartinhas da instituição. */
+    apadrinhar?: { url: string; titulo: string; texto: string; botao: string }
     titulo: string
     texto: string
     /** Pergunta do passo do café: a pessoa marca se vai levar. */
@@ -57,6 +59,13 @@ const SOMMA_DAY_2026_12_05: ExtrasEvento = {
     instagram: 'amor.aquem',
     logo: `${ASSETS}/amor-aquem.png`,
     icone: `${ASSETS}/brinquedo.svg`,
+    apadrinhar: {
+      url: 'https://cartinhas-amor-aquem.netlify.app/?utm_source=sommaclub&utm_medium=check-in&utm_campaign=somma-day-0512',
+      titulo: 'Apadrinhe uma criança',
+      texto:
+        'As crianças da Amor Aquém escreveram cartinhas para o Papai Noel. Escolha uma, veja o pedido e o tamanho, e seja o padrinho ou a madrinha desse presente de Natal.',
+      botao: 'Ver as cartinhas e apadrinhar',
+    },
     titulo: 'Traga um brinquedo',
     texto:
       'Vamos arrecadar brinquedos para a Amor Aquém, que transforma a vida da Comunidade Santa Luzia, na Estrutural. Pode ser usado, só precisa estar em bom estado. A própria instituição recolhe tudo no sábado, durante o evento.',
