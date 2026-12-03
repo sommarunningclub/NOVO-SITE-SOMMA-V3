@@ -92,7 +92,7 @@ const SOMMA_DAY_2026_12_05: ExtrasEvento = {
   destaques: [
     { rotulo: 'Red Bull para todo mundo', logo: `${ASSETS}/redbull.png` },
     { rotulo: 'Eletrólitos da Dobro', logo: `${ASSETS}/dobro.png` },
-    { rotulo: 'Fit Dance com a Ivone' },
+    { rotulo: 'Fit Dance com a Evolve', logo: `${ASSETS}/evolve-simbolo.svg` },
     { rotulo: 'Café da Comunidade', detalhe: 'cada um leva um item' },
   ],
   marcas: [
