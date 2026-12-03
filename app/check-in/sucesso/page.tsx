@@ -3,7 +3,7 @@
 import { useSearchParams } from 'next/navigation'
 import { Suspense } from 'react'
 import { motion } from 'framer-motion'
-import { ArrowUpRight, Calendar, Check, Clock, MapPin, Users } from 'lucide-react'
+import { ArrowUpRight, Calendar, Check, Clock, Coffee, Gift, MapPin, Users } from 'lucide-react'
 import { BarraNav, Grupo, IconeQuadrado, Linha } from '../_components/ios'
 
 function CheckInSucessoContent() {
@@ -16,6 +16,10 @@ function CheckInSucessoContent() {
   const descricao = searchParams.get('descricao') || ''
   const pelotao = searchParams.get('pelotao') || ''
   const pelotaoLabel = searchParams.get('pelotao_label') || ''
+  const cafe = searchParams.get('cafe') || ''
+  const cafeNome = searchParams.get('cafe_nome') || 'Café da Comunidade'
+  const solidario = searchParams.get('solidario') || ''
+  const levaBrinquedo = searchParams.get('brinquedo') === '1'
 
   const formatarHorario = (h: string) => {
     const [hr, min] = h.split(':')
@@ -70,6 +74,12 @@ function CheckInSucessoContent() {
               </span>
             </Linha>
           ) : null}
+          {cafe ? (
+            <Linha icone={<IconeQuadrado cor="#AC8E68"><Coffee /></IconeQuadrado>}>
+              <span className="block text-[13px] text-[var(--ck-sec)]">Você leva para o {cafeNome}</span>
+              <span className="block text-[16px]">{cafe}</span>
+            </Linha>
+          ) : null}
           {localUrl ? (
             <a href={localUrl} target="_blank" rel="noopener noreferrer" className="block active:bg-white/10">
               <Linha
@@ -87,6 +97,19 @@ function CheckInSucessoContent() {
             </Linha>
           )}
         </Grupo>
+
+        {solidario ? (
+          <div className="mt-5 rounded-[12px] bg-[#FF375F]/12 px-4 py-3">
+            <p className="flex items-center gap-1.5 text-[13px] font-semibold uppercase tracking-[0.04em] text-[#FF6482]">
+              <Gift className="h-4 w-4" /> Corre solidário
+            </p>
+            <p className="mt-1 text-[15px] leading-snug text-white/85">
+              {levaBrinquedo
+                ? `Obrigado! Não esquece o brinquedo no sábado: a ${solidario} recolhe tudo lá no evento.`
+                : `Se puder, traga um brinquedo em bom estado (pode ser usado) para a ${solidario}. Vamos fazer o Natal de outras crianças ser melhor.`}
+            </p>
+          </div>
+        ) : null}
 
         <div className="mt-5 rounded-[12px] bg-[#FF9F0A]/10 px-4 py-3">
           <p className="text-[13px] font-semibold uppercase tracking-[0.04em] text-[#FF9F0A]">Importante</p>

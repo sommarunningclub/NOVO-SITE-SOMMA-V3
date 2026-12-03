@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowUpRight, Calendar, Check, ChevronRight, Clock, Loader2, Lock, MapPin, Users } from 'lucide-react'
+import { ArrowUpRight, Calendar, Check, ChevronRight, Clock, Coffee, Gift, Heart, Loader2, Lock, MapPin, Sparkles, Users } from 'lucide-react'
 import { Agenda } from './Agenda'
 import { BarraNav, Grupo, IconeQuadrado, Linha, LinhaAceite, Segmentado } from './ios'
 import { hojeEmBrasilia } from '../agenda-novembro'
@@ -17,6 +17,7 @@ import {
 } from '@/lib/check-in/eventos'
 import { caminhoCheckIn } from '@/lib/check-in/slug'
 import { TERMO_IMAGEM_URL } from '@/lib/aceites/termos'
+import { ITEM_OUTROS, extrasDoEvento, limparItemOutro, rotuloItemCafe } from '@/lib/check-in/extras'
 
 type FormData = {
   peloton: '' | '4km' | '6km' | '8km'
@@ -26,6 +27,9 @@ type FormData = {
   email: string
   cpf: string
   aceiteImagem: boolean
+  cafeItem: string
+  cafeOutro: string
+  levaBrinquedo: boolean
 }
 
 const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
@@ -66,7 +70,12 @@ export function CheckInApp({ slug, eventoInicial }: { slug?: string; eventoInici
   const [eventos, setEventos] = useState<Evento[]>(eventoInicial ? [eventoInicial] : [])
   const [loadingEventos, setLoadingEventos] = useState(!eventoInicial)
   const [eventoSelecionado, setEventoSelecionado] = useState<Evento | null>(eventoInicial ?? null)
-  const totalSteps = eventoSelecionado?.tipo === 'personalizado' ? 2 : 3
+  const extras = extrasDoEvento(eventoSelecionado?.id)
+  // Passos: evento, pelotão (só corrida), café (só evento com café compartilhado), dados.
+  const passoPelotao = eventoSelecionado?.tipo === 'personalizado' ? 0 : 2
+  const passoCafe = extras?.cafe ? (passoPelotao ? 3 : 2) : 0
+  const totalSteps = 1 + (passoPelotao ? 1 : 0) + (passoCafe ? 1 : 0) + 1
+  const passoDados = totalSteps
   const [step, setStep] = useState(1)
   const [direcao, setDirecao] = useState(1)
   const [isLoading, setIsLoading] = useState(false)
@@ -81,7 +90,11 @@ export function CheckInApp({ slug, eventoInicial }: { slug?: string; eventoInici
     email: '',
     cpf: '',
     aceiteImagem: false,
+    cafeItem: '',
+    cafeOutro: '',
+    levaBrinquedo: false,
   })
+  const [contagemCafe, setContagemCafe] = useState<Record<string, number> | null>(null)
   const hoje = useMemo(() => hojeEmBrasilia(), [])
 
   useEffect(() => {
@@ -117,6 +130,22 @@ export function CheckInApp({ slug, eventoInicial }: { slug?: string; eventoInici
     fetchEventos()
   }, [slug, eventoInicial])
 
+  // Totais do café: atualiza sempre que a pessoa chega no passo do café.
+  const eventoComCafe = extras?.cafe ? eventoSelecionado?.id : undefined
+  useEffect(() => {
+    if (!eventoComCafe || step !== passoCafe) return
+    let vivo = true
+    fetch(`/api/checkin/cafe?evento=${encodeURIComponent(eventoComCafe)}`)
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => {
+        if (vivo && d?.itens) setContagemCafe(d.itens)
+      })
+      .catch(() => {})
+    return () => {
+      vivo = false
+    }
+  }, [eventoComCafe, step, passoCafe])
+
   const irPara = (n: number) => {
     setDirecao(n > step ? 1 : -1)
     setStep(n)
@@ -146,12 +175,17 @@ export function CheckInApp({ slug, eventoInicial }: { slug?: string; eventoInici
     !!formData.sexo &&
     formData.aceiteImagem
 
-  const passoDados = eventoSelecionado?.tipo === 'personalizado' ? 2 : 3
+  const cafeOk =
+    !extras?.cafe ||
+    (formData.cafeItem === ITEM_OUTROS
+      ? limparItemOutro(formData.cafeOutro).length >= 2
+      : extras.cafe.itens.some(i => i.id === formData.cafeItem))
 
   const canAdvance = () => {
     if (step === 1) return true
-    if (step === passoDados) return dadosOk
-    if (step === 2) return !!formData.peloton
+    if (step === passoDados) return dadosOk && cafeOk
+    if (step === passoCafe) return cafeOk
+    if (step === passoPelotao) return !!formData.peloton
     return false
   }
 
@@ -165,6 +199,10 @@ export function CheckInApp({ slug, eventoInicial }: { slug?: string; eventoInici
   }
 
   const handleSubmit = async () => {
+    if (!cafeOk) {
+      irPara(passoCafe)
+      return
+    }
     if (!dadosOk || isLoading) {
       setTocados({ nome: true, telefone: true, email: true, cpf: true })
       setTentouEnviar(true)
@@ -190,6 +228,13 @@ export function CheckInApp({ slug, eventoInicial }: { slug?: string; eventoInici
           nome_do_evento: eventoSelecionado?.titulo || '',
           evento_id: eventoSelecionado?.id || null,
           aceite_imagem: formData.aceiteImagem,
+          ...(extras?.cafe
+            ? {
+                cafe_item: formData.cafeItem,
+                cafe_outro: formData.cafeItem === ITEM_OUTROS ? limparItemOutro(formData.cafeOutro) : null,
+                leva_brinquedo: formData.levaBrinquedo,
+              }
+            : {}),
         }),
       })
 
@@ -214,6 +259,14 @@ export function CheckInApp({ slug, eventoInicial }: { slug?: string; eventoInici
       if (eventoSelecionado?.tipo !== 'personalizado' && pelotao) {
         params.set('pelotao', pelotao.id)
         params.set('pelotao_label', pelotao.label)
+      }
+      if (extras?.cafe) {
+        params.set('cafe_nome', extras.cafe.nome)
+        params.set('cafe', rotuloItemCafe(extras, formData.cafeItem, limparItemOutro(formData.cafeOutro)))
+      }
+      if (extras?.solidario) {
+        params.set('solidario', extras.solidario.instituicao)
+        if (formData.levaBrinquedo) params.set('brinquedo', '1')
       }
       router.push(`/check-in/sucesso?${params.toString()}`)
     } catch (err) {
@@ -292,10 +345,18 @@ export function CheckInApp({ slug, eventoInicial }: { slug?: string; eventoInici
                 <TituloPasso passo={1} total={totalSteps} titulo="Confirme o evento" apoio="Confira os detalhes antes de continuar." />
 
                 <div className="overflow-hidden rounded-[18px] bg-gradient-to-br from-[#FF2C03] via-[#FF4A12] to-[#FF8A1F] p-5 sm:p-7">
-                  <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-white/80">Somma Running Club</p>
+                  {extras?.chamada ? (
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-black/20 px-2.5 py-1 text-[12px] font-semibold text-white">
+                      <Heart className="h-3 w-3 fill-white" /> {extras.chamada.selo}
+                    </span>
+                  ) : (
+                    <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-white/80">Somma Running Club</p>
+                  )}
                   <h2 className="mt-1.5 text-[24px] font-bold leading-[1.1] tracking-[-0.03em] text-white sm:text-[30px]">{ev.titulo}</h2>
                   <p className="mt-2 text-[15px] leading-snug text-white/85">
-                    Corra. Celebre. Repita. Uma manhã de movimento, energia e comunidade, com café no final pra recarregar as baterias.
+                    {extras?.chamada
+                      ? extras.chamada.texto
+                      : 'Corra. Celebre. Repita. Uma manhã de movimento, energia e comunidade, com café no final pra recarregar as baterias.'}
                   </p>
                 </div>
 
@@ -327,11 +388,31 @@ export function CheckInApp({ slug, eventoInicial }: { slug?: string; eventoInici
                     </Linha>
                   )}
                 </Grupo>
+
+                {extras?.solidario ? (
+                  <Grupo className="mt-6" titulo="Corre solidário">
+                    <Linha icone={<IconeQuadrado cor="#FF375F"><Gift /></IconeQuadrado>}>
+                      <span className="block text-[16px] font-medium">{extras.solidario.titulo}</span>
+                      <span className="mt-0.5 block text-[14px] leading-snug text-[var(--ck-sec)]">{extras.solidario.texto}</span>
+                    </Linha>
+                  </Grupo>
+                ) : null}
+
+                {extras?.destaques?.length ? (
+                  <Grupo className="mt-6" titulo="Vai ter">
+                    {extras.destaques.map(d => (
+                      <Linha key={d.rotulo} icone={<IconeQuadrado cor="#BF5AF2"><Sparkles /></IconeQuadrado>}>
+                        <span className="block text-[16px]">{d.rotulo}</span>
+                        {d.detalhe ? <span className="block text-[13px] text-[var(--ck-sec)]">{d.detalhe}</span> : null}
+                      </Linha>
+                    ))}
+                  </Grupo>
+                ) : null}
               </>
             )}
 
             {/* PASSO 2: pelotão */}
-            {step === 2 && ev.tipo !== 'personalizado' && (
+            {step === passoPelotao && (
               <>
                 <TituloPasso passo={2} total={totalSteps} titulo="Escolha seu pelotão" apoio="A distância que mais combina com você hoje." />
                 <div role="radiogroup" aria-label="Pelotão">
@@ -371,7 +452,23 @@ export function CheckInApp({ slug, eventoInicial }: { slug?: string; eventoInici
               </>
             )}
 
-            {/* PASSO 3 (ou 2, nos eventos personalizados): dados */}
+            {/* PASSO do café compartilhado (e do brinquedo, no corre solidário) */}
+            {step === passoCafe && extras?.cafe && (
+              <PassoCafe
+                passo={passoCafe}
+                total={totalSteps}
+                extras={extras}
+                contagem={contagemCafe}
+                item={formData.cafeItem}
+                outro={formData.cafeOutro}
+                levaBrinquedo={formData.levaBrinquedo}
+                onItem={cafeItem => setFormData(prev => ({ ...prev, cafeItem }))}
+                onOutro={cafeOutro => setFormData(prev => ({ ...prev, cafeOutro }))}
+                onBrinquedo={levaBrinquedo => setFormData(prev => ({ ...prev, levaBrinquedo }))}
+              />
+            )}
+
+            {/* Último passo: dados */}
             {step === passoDados && (
               <>
                 <TituloPasso passo={passoDados} total={totalSteps} titulo="Seus dados" apoio="Para confirmar sua vaga. Leva menos de um minuto." />
@@ -478,8 +575,9 @@ export function CheckInApp({ slug, eventoInicial }: { slug?: string; eventoInici
                     </div>
                   </Grupo>
 
-                  {ev.tipo !== 'personalizado' && pelotaoEscolhido ? (
+                  {(ev.tipo !== 'personalizado' && pelotaoEscolhido) || (extras?.cafe && cafeOk) ? (
                     <Grupo className="mt-6" titulo="Resumo">
+                      {ev.tipo !== 'personalizado' && pelotaoEscolhido ? (
                       <Linha
                         icone={<IconeQuadrado cor={pelotaoEscolhido.cor}><Users className="text-black" /></IconeQuadrado>}
                         direita={
@@ -497,6 +595,29 @@ export function CheckInApp({ slug, eventoInicial }: { slug?: string; eventoInici
                         </span>
                         <span className="block truncate text-[13px] text-[var(--ck-sec)]">{ev.dataFormatada}</span>
                       </Linha>
+                      ) : null}
+                      {extras?.cafe && cafeOk ? (
+                        <Linha
+                          icone={<IconeQuadrado cor="#AC8E68"><Coffee /></IconeQuadrado>}
+                          direita={
+                            <button
+                              type="button"
+                              onClick={() => irPara(passoCafe)}
+                              className="ck-toque shrink-0 text-[15px] text-[var(--ck-tint)]"
+                            >
+                              Alterar
+                            </button>
+                          }
+                        >
+                          <span className="block truncate text-[16px]">
+                            {rotuloItemCafe(extras, formData.cafeItem, limparItemOutro(formData.cafeOutro))}
+                          </span>
+                          <span className="block truncate text-[13px] text-[var(--ck-sec)]">
+                            {extras.cafe.nome}
+                            {formData.levaBrinquedo ? ' · + um brinquedo' : ''}
+                          </span>
+                        </Linha>
+                      ) : null}
                     </Grupo>
                   ) : null}
 
@@ -597,6 +718,112 @@ function TituloPasso({ passo, total, titulo, apoio }: { passo: number; total: nu
       <h1 className="mt-1 text-[28px] font-bold leading-tight tracking-[-0.03em] sm:text-[34px]">{titulo}</h1>
       <p className="mt-1 text-[15px] text-[var(--ck-sec)]">{apoio}</p>
     </div>
+  )
+}
+
+function textoContagemCafe(n: number | undefined): string {
+  if (n === undefined) return ''
+  if (n === 0) return 'Ninguém escolheu ainda'
+  return n === 1 ? '1 pessoa vai levar' : `${n} pessoas vão levar`
+}
+
+function PassoCafe({
+  passo,
+  total,
+  extras,
+  contagem,
+  item,
+  outro,
+  levaBrinquedo,
+  onItem,
+  onOutro,
+  onBrinquedo,
+}: {
+  passo: number
+  total: number
+  extras: NonNullable<ReturnType<typeof extrasDoEvento>>
+  contagem: Record<string, number> | null
+  item: string
+  outro: string
+  levaBrinquedo: boolean
+  onItem: (v: string) => void
+  onOutro: (v: string) => void
+  onBrinquedo: (v: boolean) => void
+}) {
+  const cafe = extras.cafe!
+  const outroRef = useRef<HTMLInputElement>(null)
+  const marca = (ativo: boolean) => (
+    <Check
+      className={`h-5 w-5 shrink-0 text-[var(--ck-tint)] transition-opacity ${ativo ? 'opacity-100' : 'opacity-0'}`}
+      strokeWidth={3}
+    />
+  )
+
+  return (
+    <>
+      <TituloPasso passo={passo} total={total} titulo="O que você vai levar?" apoio={cafe.texto} />
+      <div role="radiogroup" aria-label={`Item para o ${cafe.nome}`}>
+        <Grupo titulo={cafe.nome} rodape="Os números mostram o que a galera já escolheu. Prefira o que está faltando.">
+          {cafe.itens.map(i => {
+            const ativo = item === i.id
+            return (
+              <Linha
+                key={i.id}
+                onClick={() => onItem(i.id)}
+                selecionada={ativo}
+                icone={<IconeQuadrado cor={ativo ? '#FF2C03' : '#3A3A3C'}><Coffee /></IconeQuadrado>}
+                direita={marca(ativo)}
+              >
+                <span className="block text-[16px]">
+                  {i.rotulo}
+                  {i.exemplo ? <span className="text-[var(--ck-sec)]"> · {i.exemplo}</span> : null}
+                </span>
+                {contagem ? (
+                  <span className="block text-[13px] tabular-nums text-[var(--ck-sec)]">{textoContagemCafe(contagem[i.id])}</span>
+                ) : null}
+              </Linha>
+            )
+          })}
+          <Linha
+            onClick={() => {
+              onItem(ITEM_OUTROS)
+              setTimeout(() => outroRef.current?.focus(), 50)
+            }}
+            selecionada={item === ITEM_OUTROS}
+            icone={<IconeQuadrado cor={item === ITEM_OUTROS ? '#FF2C03' : '#3A3A3C'}><Sparkles /></IconeQuadrado>}
+            direita={marca(item === ITEM_OUTROS)}
+          >
+            <span className="block text-[16px]">Outros</span>
+            <span className="block text-[13px] text-[var(--ck-sec)]">Escreva o que você vai levar</span>
+          </Linha>
+          {item === ITEM_OUTROS ? (
+            <Linha rotulo>
+              <input
+                ref={outroRef}
+                value={outro}
+                onChange={e => onOutro(e.target.value.slice(0, 80))}
+                placeholder="Ex.: tapioca, cuscuz, castanhas"
+                aria-label="O que você vai levar"
+                maxLength={80}
+                enterKeyHint="done"
+                className="h-7 w-full bg-transparent text-[16px] text-white outline-none"
+              />
+            </Linha>
+          ) : null}
+        </Grupo>
+      </div>
+
+      {extras.solidario ? (
+        <Grupo className="mt-6" titulo="Corre solidário" rodape={extras.solidario.texto}>
+          <LinhaAceite marcado={levaBrinquedo} onChange={onBrinquedo}>
+            <span className="inline-flex items-center gap-2">
+              <Gift className="h-[18px] w-[18px] shrink-0 text-[#FF375F]" />
+              {extras.solidario.pergunta} para a {extras.solidario.instituicao}
+            </span>
+          </LinhaAceite>
+        </Grupo>
+      ) : null}
+    </>
   )
 }
 
@@ -777,6 +1004,8 @@ function CartaoEvento({ evento, indice }: { evento: Evento; indice: number }) {
   // controla inscrição ali é a própria página.
   const lp = lpSegura(evento.lpUrl)
   const travado = !lp && evento.bloqueado
+  const chamada = extrasDoEvento(evento.id)?.chamada
+  const descricao = evento.descricao || chamada?.texto || null
   const destino = lp ?? caminhoCheckIn(evento)
   const [, m, d] = evento.dataEvento.split('-').map(Number)
 
@@ -820,6 +1049,15 @@ function CartaoEvento({ evento, indice }: { evento: Evento; indice: number }) {
             </>
           )}
         </span>
+        {chamada ? (
+          <span
+            className={`ml-1.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-semibold ${
+              travado ? 'bg-white/10 text-[var(--ck-sec)]' : 'bg-black/20 text-white'
+            }`}
+          >
+            <Heart className="h-3 w-3 fill-current" /> {chamada.selo}
+          </span>
+        ) : null}
         <div className="mt-3 flex items-center gap-3.5">
           <div className="grid h-[60px] w-[54px] shrink-0 place-items-center rounded-[12px] bg-white text-center leading-none shadow-[0_6px_16px_rgba(0,0,0,0.18)]" aria-hidden>
             <span>
@@ -834,8 +1072,8 @@ function CartaoEvento({ evento, indice }: { evento: Evento; indice: number }) {
       </div>
 
       <div className="pointer-events-none px-4 pt-1 sm:px-5">
-        {evento.descricao ? (
-          <p className="pb-1 pt-3 text-[15px] leading-snug text-[var(--ck-sec)]">{evento.descricao}</p>
+        {descricao ? (
+          <p className="pb-1 pt-3 text-[15px] leading-snug text-[var(--ck-sec)]">{descricao}</p>
         ) : null}
         <ul className="divide-y divide-[var(--ck-sep)] text-[15px]">
           <li className="flex items-center gap-2.5 py-2.5">

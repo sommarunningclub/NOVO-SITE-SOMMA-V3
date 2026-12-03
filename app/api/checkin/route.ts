@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getServiceSupabase } from '@/lib/supabase'
 import { registrarAceites } from '@/lib/aceites/registrar'
+import { ITEM_OUTROS, extrasDoEvento, limparItemOutro } from '@/lib/check-in/extras'
 
 export const dynamic = 'force-dynamic'
 
@@ -23,6 +24,9 @@ export async function POST(request: NextRequest) {
       nome_do_evento,
       evento_id,
       aceite_imagem,
+      cafe_item,
+      cafe_outro,
+      leva_brinquedo,
     } = body
 
     // Validação básica
@@ -38,6 +42,23 @@ export async function POST(request: NextRequest) {
         { error: 'Aceite o Termo de Uso de Imagem para confirmar. Se a opção não aparecer, atualize a página.' },
         { status: 400 }
       )
+    }
+
+    // Café compartilhado: no evento que tem a lista, escolher um item é obrigatório.
+    const extras = extrasDoEvento(evento_id)
+    let cafe: { item: string; item_outro: string | null } | null = null
+    if (extras?.cafe) {
+      const item = typeof cafe_item === 'string' ? cafe_item : ''
+      const outro = limparItemOutro(cafe_outro)
+      const valido =
+        item === ITEM_OUTROS ? outro.length >= 2 : extras.cafe.itens.some(i => i.id === item)
+      if (!valido) {
+        return NextResponse.json(
+          { error: `Escolha o que você vai levar para o ${extras.cafe.nome}.` },
+          { status: 400 }
+        )
+      }
+      cafe = { item, item_outro: item === ITEM_OUTROS ? outro : null }
     }
 
     // Verificar duplicidade: mesmo CPF + mesmo evento
@@ -84,6 +105,26 @@ export async function POST(request: NextRequest) {
         { error: `Erro ao salvar check-in: ${error.message}` },
         { status: 500 }
       )
+    }
+
+    // A escolha do café não pode derrubar o check-in, que já foi gravado:
+    // se falhar (ex.: tabela ainda não criada), fica só o registro no log.
+    if (cafe && evento_id) {
+      const { error: cafeErr } = await supabase.from('checkin_cafe_comunidade').upsert(
+        {
+          checkin_id: data?.[0]?.id ?? null,
+          evento_id,
+          cpf: String(cpf).replace(/\D/g, ''),
+          nome: String(nome_completo).trim(),
+          item: cafe.item,
+          item_outro: cafe.item_outro,
+          leva_brinquedo: leva_brinquedo === true,
+        },
+        { onConflict: 'evento_id,cpf' }
+      )
+      if (cafeErr) {
+        console.error('[site] Café da Comunidade não gravado:', cafeErr.message, { evento_id, item: cafe.item })
+      }
     }
 
     await registrarAceites(request, {
