@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowUpRight, Calendar, Check, ChevronRight, Clock, Coffee, Gift, Heart, Loader2, Lock, MapPin, Sparkles, Users } from 'lucide-react'
 import { Agenda } from './Agenda'
+import { CartaoApadrinhar } from './Apadrinhar'
 import { BarraNav, Grupo, IconeQuadrado, Linha, LinhaAceite, Segmentado } from './ios'
 import { hojeEmBrasilia } from '../agenda-novembro'
 import {
@@ -267,6 +268,7 @@ export function CheckInApp({ slug, eventoInicial }: { slug?: string; eventoInici
       if (extras?.solidario) {
         params.set('solidario', extras.solidario.instituicao)
         if (extras.solidario.instagram) params.set('solidario_ig', extras.solidario.instagram)
+        if (eventoSelecionado?.id) params.set('evento_id', eventoSelecionado.id)
         if (formData.levaBrinquedo) params.set('brinquedo', '1')
       }
       router.push(`/check-in/sucesso?${params.toString()}`)
@@ -398,6 +400,10 @@ export function CheckInApp({ slug, eventoInicial }: { slug?: string; eventoInici
                     </Linha>
                     <LinhaInstituicao solidario={extras.solidario} />
                   </Grupo>
+                ) : null}
+
+                {extras?.solidario?.apadrinhar ? (
+                  <CartaoApadrinhar className="mt-6" apadrinhar={extras.solidario.apadrinhar} />
                 ) : null}
 
                 {extras?.destaques?.length ? (
