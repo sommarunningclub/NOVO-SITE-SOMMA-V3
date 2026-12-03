@@ -17,7 +17,7 @@ import {
 } from '@/lib/check-in/eventos'
 import { caminhoCheckIn } from '@/lib/check-in/slug'
 import { TERMO_IMAGEM_URL } from '@/lib/aceites/termos'
-import { ITEM_OUTROS, extrasDoEvento, limparItemOutro, rotuloItemCafe } from '@/lib/check-in/extras'
+import { ITEM_OUTROS, extrasDoEvento, limparItemOutro, linkInstagram, rotuloItemCafe } from '@/lib/check-in/extras'
 
 type FormData = {
   peloton: '' | '4km' | '6km' | '8km'
@@ -266,6 +266,7 @@ export function CheckInApp({ slug, eventoInicial }: { slug?: string; eventoInici
       }
       if (extras?.solidario) {
         params.set('solidario', extras.solidario.instituicao)
+        if (extras.solidario.instagram) params.set('solidario_ig', extras.solidario.instagram)
         if (formData.levaBrinquedo) params.set('brinquedo', '1')
       }
       router.push(`/check-in/sucesso?${params.toString()}`)
@@ -391,21 +392,49 @@ export function CheckInApp({ slug, eventoInicial }: { slug?: string; eventoInici
 
                 {extras?.solidario ? (
                   <Grupo className="mt-6" titulo="Corre solidário">
-                    <Linha icone={<IconeQuadrado cor="#FF375F"><Gift /></IconeQuadrado>}>
+                    <Linha icone={<IconeBrinquedo src={extras.solidario.icone} />}>
                       <span className="block text-[16px] font-medium">{extras.solidario.titulo}</span>
                       <span className="mt-0.5 block text-[14px] leading-snug text-[var(--ck-sec)]">{extras.solidario.texto}</span>
                     </Linha>
+                    <LinhaInstituicao solidario={extras.solidario} />
                   </Grupo>
                 ) : null}
 
                 {extras?.destaques?.length ? (
                   <Grupo className="mt-6" titulo="Vai ter">
                     {extras.destaques.map(d => (
-                      <Linha key={d.rotulo} icone={<IconeQuadrado cor="#BF5AF2"><Sparkles /></IconeQuadrado>}>
+                      <Linha
+                        key={d.rotulo}
+                        icone={
+                          d.logo ? (
+                            <span className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-[8px] bg-[#2C2C2E] p-[3px]" aria-hidden>
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img src={d.logo} alt="" className="h-[24px] w-[24px] object-contain" />
+                            </span>
+                          ) : (
+                            <IconeQuadrado cor={d.rotulo.startsWith('Café') ? '#AC8E68' : '#BF5AF2'}>
+                              {d.rotulo.startsWith('Café') ? <Coffee /> : <Sparkles />}
+                            </IconeQuadrado>
+                          )
+                        }
+                      >
                         <span className="block text-[16px]">{d.rotulo}</span>
                         {d.detalhe ? <span className="block text-[13px] text-[var(--ck-sec)]">{d.detalhe}</span> : null}
                       </Linha>
                     ))}
+                    {extras.marcas?.length ? (
+                      <div className="flex items-center justify-center gap-7 border-t border-[var(--ck-sep)] px-4 py-4" aria-label="Marcas do evento">
+                        {extras.marcas.map(m => (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            key={m.nome}
+                            src={m.logo}
+                            alt={m.nome}
+                            className={m.nome === 'Red Bull' ? 'h-11 w-auto' : 'h-6 w-auto max-w-[96px] object-contain'}
+                          />
+                        ))}
+                      </div>
+                    ) : null}
                   </Grupo>
                 ) : null}
               </>
@@ -816,14 +845,56 @@ function PassoCafe({
       {extras.solidario ? (
         <Grupo className="mt-6" titulo="Corre solidário" rodape={extras.solidario.texto}>
           <LinhaAceite marcado={levaBrinquedo} onChange={onBrinquedo}>
-            <span className="inline-flex items-center gap-2">
-              <Gift className="h-[18px] w-[18px] shrink-0 text-[#FF375F]" />
+            <span className="inline-flex items-center gap-2.5">
+              {extras.solidario.icone ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={extras.solidario.icone} alt="" className="h-6 w-6 shrink-0" />
+              ) : null}
               {extras.solidario.pergunta} para a {extras.solidario.instituicao}
             </span>
           </LinhaAceite>
+          <LinhaInstituicao solidario={extras.solidario} />
         </Grupo>
       ) : null}
     </>
+  )
+}
+
+function IconeBrinquedo({ src }: { src?: string }) {
+  if (!src) return <IconeQuadrado cor="#FF375F"><Gift /></IconeQuadrado>
+  return (
+    <span className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-[8px] bg-white p-[4px]" aria-hidden>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={src} alt="" className="h-full w-full" />
+    </span>
+  )
+}
+
+/** Logo da instituição + link do Instagram, para quem quiser conhecer. */
+function LinhaInstituicao({ solidario }: { solidario: NonNullable<NonNullable<ReturnType<typeof extrasDoEvento>>['solidario']> }) {
+  const ig = linkInstagram(solidario.instagram)
+  const miolo = (
+    <Linha
+      icone={
+        solidario.logo ? (
+          <span className="grid h-[44px] w-[44px] shrink-0 place-items-center overflow-hidden rounded-full bg-white p-[3px]" aria-hidden>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={solidario.logo} alt="" className="h-[38px] w-[38px] object-contain" />
+          </span>
+        ) : undefined
+      }
+      direita={ig ? <ArrowUpRight className="h-[18px] w-[18px] shrink-0 text-[var(--ck-ter)]" /> : undefined}
+    >
+      <span className="block text-[16px]">{solidario.instituicao}</span>
+      {ig ? <span className="block text-[13px] text-[var(--ck-tint)]">Conheça no Instagram · @{solidario.instagram}</span> : null}
+    </Linha>
+  )
+  return ig ? (
+    <a href={ig} target="_blank" rel="noopener noreferrer" className="block active:bg-white/10">
+      {miolo}
+    </a>
+  ) : (
+    miolo
   )
 }
 
