@@ -1,0 +1,96 @@
+/**
+ * Extras de um evento no /check-in: corre solidário, café compartilhado e o
+ * que vai ter no dia. A gestão cria o evento (tabela `eventos`); o que não
+ * cabe lá fica aqui, preso ao id do evento.
+ *
+ * Sem travessão na copy.
+ */
+
+export type ItemCafe = {
+  id: string
+  rotulo: string
+  /** Exemplo curto do que conta neste item. */
+  exemplo?: string
+}
+
+export type ExtrasEvento = {
+  /** Selo e frase do topo do passo 1. */
+  chamada?: { selo: string; titulo: string; texto: string }
+  solidario?: {
+    instituicao: string
+    titulo: string
+    texto: string
+    /** Pergunta do passo do café: a pessoa marca se vai levar. */
+    pergunta: string
+  }
+  cafe?: {
+    nome: string
+    texto: string
+    itens: ItemCafe[]
+  }
+  /** O que vai ter no dia, em linhas curtas. */
+  destaques?: { rotulo: string; detalhe?: string }[]
+}
+
+/** id do item "Outros" (texto livre). */
+export const ITEM_OUTROS = 'outros'
+
+const SOMMA_DAY_2026_12_05: ExtrasEvento = {
+  chamada: {
+    selo: 'Corre solidário',
+    titulo: 'O último do ano é solidário',
+    texto:
+      'Vamos fechar 2026 correndo juntos e fazer o Natal de outras crianças ser melhor. Traga um brinquedo e um item para o nosso café.',
+  },
+  solidario: {
+    instituicao: 'Amor a Quem',
+    titulo: 'Traga um brinquedo',
+    texto:
+      'Vamos arrecadar brinquedos para a Amor a Quem. Pode ser usado, só precisa estar em bom estado. A própria instituição recolhe tudo no sábado, durante o evento.',
+    pergunta: 'Vou levar um brinquedo',
+  },
+  cafe: {
+    nome: 'Café da Comunidade',
+    texto: 'Cada pessoa leva um item e a mesa fica cheia para todo mundo. Escolha o seu.',
+    itens: [
+      { id: 'frutas', rotulo: 'Frutas', exemplo: 'banana, uva, tangerina' },
+      { id: 'pao-de-queijo', rotulo: 'Pão de queijo' },
+      { id: 'bolo', rotulo: 'Bolo' },
+      { id: 'paes', rotulo: 'Pães', exemplo: 'de forma, bisnaguinha, francês' },
+      { id: 'frios', rotulo: 'Frios', exemplo: 'queijo e presunto fatiados' },
+      { id: 'pastas', rotulo: 'Manteiga, requeijão ou geleia' },
+      { id: 'biscoitos', rotulo: 'Biscoitos ou cookies' },
+      { id: 'iogurte-granola', rotulo: 'Iogurte ou granola' },
+      { id: 'suco', rotulo: 'Suco', exemplo: '1 litro ou mais' },
+      { id: 'cafe', rotulo: 'Café', exemplo: 'na garrafa térmica' },
+      { id: 'agua-de-coco', rotulo: 'Água de coco' },
+      { id: 'descartaveis', rotulo: 'Descartáveis', exemplo: 'copos, pratos ou guardanapos' },
+    ],
+  },
+  destaques: [
+    { rotulo: 'Red Bull para todo mundo' },
+    { rotulo: 'Eletrólitos da Dobro' },
+    { rotulo: 'Fit Dance com a Ivone' },
+    { rotulo: 'Café da Comunidade', detalhe: 'cada um leva um item' },
+  ],
+}
+
+const POR_EVENTO: Record<string, ExtrasEvento> = {
+  // Somma Day [ÚLTIMO DO ANO], sábado 05/12/2026 (criado na gestão em 03/12).
+  '559d0204-7437-42e1-b94e-09c48a222987': SOMMA_DAY_2026_12_05,
+}
+
+export function extrasDoEvento(eventoId: string | null | undefined): ExtrasEvento | null {
+  if (!eventoId) return null
+  return POR_EVENTO[eventoId] ?? null
+}
+
+export function rotuloItemCafe(extras: ExtrasEvento | null, item: string, outro?: string | null): string {
+  if (item === ITEM_OUTROS) return (outro || '').trim() || 'Outros'
+  return extras?.cafe?.itens.find(i => i.id === item)?.rotulo ?? item
+}
+
+/** Normaliza o texto livre de "Outros": uma linha, sem espaços duplos, até 80 caracteres. */
+export function limparItemOutro(v: unknown): string {
+  return typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, 80) : ''
+}
