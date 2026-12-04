@@ -1,0 +1,368 @@
+'use client'
+
+import { useRef, useState } from 'react'
+import { motion } from 'framer-motion'
+import { ArrowDown, Check, Loader2, Lock, PartyPopper, UserPlus } from 'lucide-react'
+import { CONFRA, limparNome, nomeCompletoValido } from '@/lib/confra-insiders/config'
+
+type Confirmacao = { vai: boolean; leva_convidado: boolean; convidado_nome: string | null } | null
+
+const LARANJA = '#FF4800'
+
+function formatarCpf(v: string) {
+  const d = v.replace(/\D/g, '').slice(0, 11)
+  return d.replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2')
+}
+
+const MARCAS = [
+  { nome: 'Evolve', src: '/check-in/somma-day-1205/evolve.svg', classe: 'h-6' },
+  { nome: 'Red Bull', src: '/check-in/somma-day-1205/redbull.png', classe: 'h-12' },
+  { nome: 'Estamina Recovery', src: '/check-in/somma-day-1205/estamina.png', classe: 'h-12' },
+]
+
+export function Confra() {
+  const formRef = useRef<HTMLDivElement>(null)
+  const [cpf, setCpf] = useState('')
+  const [nome, setNome] = useState('')
+  const [etapa, setEtapa] = useState<'cpf' | 'form' | 'feito'>('cpf')
+  const [carregando, setCarregando] = useState(false)
+  const [erro, setErro] = useState('')
+  const [vai, setVai] = useState<boolean | null>(null)
+  const [levaConvidado, setLevaConvidado] = useState<boolean | null>(null)
+  const [convidado, setConvidado] = useState('')
+  const [maior18, setMaior18] = useState(false)
+  const [salvo, setSalvo] = useState<Confirmacao>(null)
+
+  async function chamar(corpo: object) {
+    setCarregando(true)
+    setErro('')
+    try {
+      const r = await fetch('/api/confra-insiders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cpf, ...corpo }),
+      })
+      const d = await r.json()
+      if (!r.ok) throw new Error(d.error || 'Algo deu errado. Tente de novo.')
+      return d as { nome: string; confirmacao: Confirmacao }
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Algo deu errado. Tente de novo.')
+      return null
+    } finally {
+      setCarregando(false)
+    }
+  }
+
+  async function acessar(e: React.FormEvent) {
+    e.preventDefault()
+    if (cpf.replace(/\D/g, '').length !== 11) return setErro('Confira o CPF.')
+    const d = await chamar({ acao: 'acessar' })
+    if (!d) return
+    setNome(d.nome)
+    const c = d.confirmacao
+    setSalvo(c)
+    if (c) {
+      setVai(c.vai)
+      setLevaConvidado(c.leva_convidado)
+      setConvidado(c.convidado_nome ?? '')
+      setMaior18(!!c.convidado_nome)
+    }
+    setEtapa(c ? 'feito' : 'form')
+  }
+
+  const nomeConvidado = limparNome(convidado)
+  const podeSalvar =
+    vai === false ||
+    (vai === true &&
+      (levaConvidado === false || (levaConvidado === true && (!nomeConvidado || (nomeCompletoValido(nomeConvidado) && maior18)))))
+
+  async function salvar(e: React.FormEvent) {
+    e.preventDefault()
+    if (!podeSalvar) {
+      if (vai === null) return setErro('Conta pra gente se você vai.')
+      if (levaConvidado === null) return setErro('Você vai levar convidado?')
+      if (nomeConvidado && !nomeCompletoValido(nomeConvidado)) return setErro('Escreva nome e sobrenome do convidado.')
+      return setErro('Confirme que o convidado tem 18 anos ou mais.')
+    }
+    const d = await chamar({
+      acao: 'salvar',
+      vai,
+      leva_convidado: !!levaConvidado,
+      convidado_nome: levaConvidado ? nomeConvidado : '',
+      convidado_maior_18: maior18,
+    })
+    if (!d) return
+    setSalvo(d.confirmacao)
+    setEtapa('feito')
+  }
+
+  return (
+    <main className="min-h-[100dvh] overflow-x-hidden bg-[#0B0B0B] text-[#F7F7F7] selection:bg-[#FF4800] selection:text-black">
+      {/* Abertura */}
+      <section className="relative flex min-h-[100dvh] flex-col justify-between px-6 pb-10 pt-8 sm:px-10">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 opacity-60"
+          style={{
+            background: `radial-gradient(60% 50% at 80% 20%, ${LARANJA}55 0%, transparent 70%), radial-gradient(50% 40% at 10% 90%, ${LARANJA}22 0%, transparent 70%)`,
+          }}
+        />
+        <div className="relative flex items-center justify-between">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/Logo_Nova_Somma_Branca_Laranja.svg" alt="SOMMA Club" className="h-7 w-auto" />
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 px-3 py-1 text-[12px] font-semibold uppercase tracking-[0.14em] text-white/80">
+            <Lock className="h-3 w-3" /> Só para Insiders
+          </span>
+        </div>
+
+        <div className="relative mx-auto w-full max-w-5xl">
+          <motion.p
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="text-[13px] font-bold uppercase tracking-[0.3em]"
+            style={{ color: LARANJA }}
+          >
+            {CONFRA.dataTexto} · {CONFRA.horario}
+          </motion.p>
+          <motion.h1
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.08 }}
+            className="mt-4 text-[clamp(64px,15vw,190px)] font-black uppercase leading-[0.84] tracking-[-0.05em]"
+          >
+            Confra
+            <br />
+            <span style={{ color: LARANJA }}>Insiders</span>
+          </motion.h1>
+          <motion.p
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.16 }}
+            className="mt-6 max-w-xl text-[19px] leading-snug text-white/80 sm:text-[22px]"
+          >
+            <b className="text-white">{CONFRA.chamada}</b> {CONFRA.texto}
+          </motion.p>
+        </div>
+
+        <div className="relative mx-auto flex w-full max-w-5xl items-end justify-between gap-6">
+          <button
+            type="button"
+            onClick={() => formRef.current?.scrollIntoView({ behavior: 'smooth' })}
+            className="inline-flex h-14 items-center gap-2 rounded-full px-7 text-[17px] font-bold text-black transition-transform active:scale-[0.98]"
+            style={{ background: LARANJA }}
+          >
+            Confirmar presença <ArrowDown className="h-5 w-5" />
+          </button>
+          <span className="hidden text-right font-black leading-none tracking-[-0.05em] text-white/10 sm:block sm:text-[120px]">12.12</span>
+        </div>
+      </section>
+
+      {/* O que te espera */}
+      <section className="px-6 py-20 sm:px-10">
+        <div className="mx-auto max-w-5xl">
+          <p className="text-[13px] font-bold uppercase tracking-[0.3em]" style={{ color: LARANJA }}>O que te espera</p>
+          <h2 className="mt-3 text-[40px] font-black leading-none tracking-[-0.04em] sm:text-[56px]">Um sábado inteiro de SOMMA.</h2>
+          <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {CONFRA.atracoes.map((a, i) => (
+              <motion.div
+                key={a.titulo}
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, margin: '-60px' }}
+                transition={{ delay: i * 0.05 }}
+                className="rounded-[22px] border border-white/10 bg-white/[0.04] p-6"
+              >
+                <span className="text-[13px] font-black tabular-nums" style={{ color: LARANJA }}>
+                  {String(i + 1).padStart(2, '0')}
+                </span>
+                <h3 className="mt-3 text-[22px] font-bold tracking-[-0.02em]">{a.titulo}</h3>
+                <p className="mt-1.5 text-[15px] leading-snug text-white/65">{a.texto}</p>
+              </motion.div>
+            ))}
+          </div>
+
+          <div className="mt-12 flex flex-wrap items-center gap-x-10 gap-y-6 border-t border-white/10 pt-8">
+            <span className="text-[12px] font-semibold uppercase tracking-[0.2em] text-white/50">Com</span>
+            {MARCAS.map(m => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img key={m.nome} src={m.src} alt={m.nome} className={`${m.classe} w-auto object-contain`} />
+            ))}
+            <span className="text-[17px] font-bold tracking-[0.04em] text-white/80">Michelob Ultra</span>
+          </div>
+        </div>
+      </section>
+
+      {/* Confirmação */}
+      <section ref={formRef} className="scroll-mt-6 px-6 pb-24 sm:px-10">
+        <div className="mx-auto max-w-xl rounded-[28px] border border-white/10 bg-[#151515] p-6 sm:p-9">
+          {etapa === 'cpf' && (
+            <form onSubmit={acessar}>
+              <p className="text-[13px] font-bold uppercase tracking-[0.3em]" style={{ color: LARANJA }}>Sua vaga</p>
+              <h2 className="mt-3 text-[32px] font-black leading-none tracking-[-0.04em]">Confirme com o seu CPF.</h2>
+              <p className="mt-3 text-[15px] text-white/60">
+                O mesmo CPF do seu cadastro de Insider. Já confirmou? Entre de novo para ver, incluir ou trocar o convidado.
+              </p>
+              <input
+                inputMode="numeric"
+                autoComplete="off"
+                value={formatarCpf(cpf)}
+                onChange={e => setCpf(e.target.value.replace(/\D/g, '').slice(0, 11))}
+                placeholder="000.000.000-00"
+                aria-label="CPF"
+                className="mt-6 h-14 w-full rounded-[16px] border border-white/15 bg-black px-5 text-[20px] tabular-nums tracking-[0.04em] outline-none focus:border-[#FF4800]"
+              />
+              <Erro texto={erro} />
+              <BotaoPrincipal carregando={carregando}>Continuar</BotaoPrincipal>
+            </form>
+          )}
+
+          {etapa === 'form' && (
+            <form onSubmit={salvar}>
+              <p className="text-[13px] font-bold uppercase tracking-[0.3em]" style={{ color: LARANJA }}>Oi, {nome}!</p>
+              <h2 className="mt-3 text-[32px] font-black leading-none tracking-[-0.04em]">Você vai com a gente?</h2>
+              <Opcoes
+                valor={vai}
+                onChange={v => {
+                  setVai(v)
+                  if (!v) setLevaConvidado(null)
+                }}
+                sim="Vou, tô dentro"
+                nao="Dessa vez não vai dar"
+              />
+
+              {vai && (
+                <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mt-8">
+                  <h3 className="flex items-center gap-2 text-[20px] font-bold">
+                    <UserPlus className="h-5 w-5" style={{ color: LARANJA }} /> Vai levar um convidado?
+                  </h3>
+                  <Opcoes valor={levaConvidado} onChange={setLevaConvidado} sim="Sim, vou levar" nao="Vou sozinho" />
+                  {levaConvidado && (
+                    <div className="mt-5">
+                      <label className="block text-[14px] text-white/60" htmlFor="convidado">
+                        Nome e sobrenome do convidado (pode deixar para depois)
+                      </label>
+                      <input
+                        id="convidado"
+                        value={convidado}
+                        onChange={e => setConvidado(e.target.value.slice(0, 80))}
+                        placeholder="Ex.: Maria Silva"
+                        autoCapitalize="words"
+                        className="mt-2 h-13 w-full rounded-[14px] border border-white/15 bg-black px-4 py-3 text-[17px] outline-none focus:border-[#FF4800]"
+                      />
+                      {nomeConvidado ? (
+                        <label className="mt-3 flex items-start gap-3 text-[15px] text-white/80">
+                          <input
+                            type="checkbox"
+                            checked={maior18}
+                            onChange={e => setMaior18(e.target.checked)}
+                            className="mt-0.5 h-5 w-5 accent-[#FF4800]"
+                          />
+                          Meu convidado tem 18 anos ou mais.
+                        </label>
+                      ) : null}
+                    </div>
+                  )}
+                </motion.div>
+              )}
+
+              <Erro texto={erro} />
+              <BotaoPrincipal carregando={carregando}>{vai === false ? 'Enviar resposta' : 'Confirmar presença'}</BotaoPrincipal>
+              <p className="mt-4 text-center text-[13px] text-white/40">{CONFRA.aviso}</p>
+            </form>
+          )}
+
+          {etapa === 'feito' && salvo && (
+            <div>
+              <div className="grid h-16 w-16 place-items-center rounded-full" style={{ background: salvo.vai ? LARANJA : '#2A2A2A' }}>
+                {salvo.vai ? <PartyPopper className="h-8 w-8 text-black" /> : <Check className="h-8 w-8" />}
+              </div>
+              <h2 className="mt-6 text-[34px] font-black leading-none tracking-[-0.04em]">
+                {salvo.vai ? `Tá confirmado, ${nome}!` : `Tudo certo, ${nome}.`}
+              </h2>
+              <p className="mt-3 text-[16px] leading-snug text-white/70">
+                {salvo.vai
+                  ? 'Sua presença está garantida na Confra Insiders. Agora é aguardar as próximas novidades: o local e o desafio surpresa a gente revela em breve.'
+                  : 'Vamos sentir sua falta. Se mudar de ideia, é só entrar de novo com o seu CPF.'}
+              </p>
+              <dl className="mt-6 divide-y divide-white/10 rounded-[18px] border border-white/10">
+                <Item rotulo="Quando" valor={`${CONFRA.dataTexto} · ${CONFRA.horario}`} />
+                <Item rotulo="Onde" valor={CONFRA.local ?? CONFRA.localPendente} />
+                {salvo.vai ? (
+                  <Item
+                    rotulo="Convidado"
+                    valor={salvo.leva_convidado ? salvo.convidado_nome || 'Vai levar, nome ainda não informado' : 'Sem convidado'}
+                  />
+                ) : null}
+              </dl>
+              <button
+                type="button"
+                onClick={() => {
+                  setErro('')
+                  setEtapa('form')
+                }}
+                className="mt-6 h-12 w-full rounded-[14px] border border-white/20 text-[16px] font-semibold"
+              >
+                {salvo.vai ? 'Incluir ou trocar convidado' : 'Mudar minha resposta'}
+              </button>
+              <p className="mt-4 text-center text-[13px] text-white/40">{CONFRA.aviso}</p>
+            </div>
+          )}
+        </div>
+      </section>
+    </main>
+  )
+}
+
+function Opcoes({ valor, onChange, sim, nao }: { valor: boolean | null; onChange: (v: boolean) => void; sim: string; nao: string }) {
+  return (
+    <div className="mt-4 grid grid-cols-2 gap-2" role="radiogroup">
+      {[
+        { v: true, r: sim },
+        { v: false, r: nao },
+      ].map(o => (
+        <button
+          key={String(o.v)}
+          type="button"
+          role="radio"
+          aria-checked={valor === o.v}
+          onClick={() => onChange(o.v)}
+          className={`min-h-14 rounded-[14px] border px-3 py-3 text-[15px] font-semibold transition-colors ${
+            valor === o.v ? 'border-[#FF4800] bg-[#FF4800] text-black' : 'border-white/15 text-white/80'
+          }`}
+        >
+          {o.r}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+function BotaoPrincipal({ carregando, children }: { carregando: boolean; children: React.ReactNode }) {
+  return (
+    <button
+      type="submit"
+      disabled={carregando}
+      className="mt-6 flex h-14 w-full items-center justify-center gap-2 rounded-[16px] text-[17px] font-bold text-black disabled:opacity-60"
+      style={{ background: LARANJA }}
+    >
+      {carregando ? <Loader2 className="h-5 w-5 animate-spin" /> : children}
+    </button>
+  )
+}
+
+function Erro({ texto }: { texto: string }) {
+  return texto ? (
+    <p role="alert" className="mt-4 rounded-[12px] bg-[#FF453A]/15 px-4 py-3 text-[15px] text-[#FF8A80]">
+      {texto}
+    </p>
+  ) : null
+}
+
+function Item({ rotulo, valor }: { rotulo: string; valor: string }) {
+  return (
+    <div className="flex items-start justify-between gap-4 px-5 py-4">
+      <dt className="text-[13px] uppercase tracking-[0.12em] text-white/45">{rotulo}</dt>
+      <dd className="text-right text-[15px] font-semibold">{valor}</dd>
+    </div>
+  )
+}
