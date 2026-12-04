@@ -18,6 +18,7 @@ const MARCAS = [
   { nome: 'Evolve', src: '/check-in/somma-day-1205/evolve.svg', classe: 'h-6' },
   { nome: 'Red Bull', src: '/check-in/somma-day-1205/redbull.png', classe: 'h-12' },
   { nome: 'Estamina Recovery', src: '/check-in/somma-day-1205/estamina.png', classe: 'h-12' },
+  { nome: 'Michelob Ultra', src: '/michelob/michelob-ultra-branco.png', classe: 'h-6' },
 ]
 
 export function Confra() {
@@ -187,7 +188,6 @@ export function Confra() {
               // eslint-disable-next-line @next/next/no-img-element
               <img key={m.nome} src={m.src} alt={m.nome} className={`${m.classe} w-auto object-contain`} />
             ))}
-            <span className="text-[17px] font-bold tracking-[0.04em] text-white/80">Michelob Ultra</span>
           </div>
         </div>
       </section>
