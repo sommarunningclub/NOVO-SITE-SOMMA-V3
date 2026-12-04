@@ -17,7 +17,6 @@ function formatarCpf(v: string) {
 const MARCAS = [
   { nome: 'Evolve', src: '/check-in/somma-day-1205/evolve.svg', classe: 'h-6' },
   { nome: 'Red Bull', src: '/check-in/somma-day-1205/redbull.png', classe: 'h-12' },
-  { nome: 'Estamina Recovery', src: '/check-in/somma-day-1205/estamina.png', classe: 'h-12' },
   { nome: 'Michelob Ultra', src: '/michelob/michelob-ultra-branco.png', classe: 'h-6' },
 ]
 
