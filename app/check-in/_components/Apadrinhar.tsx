@@ -31,6 +31,10 @@ export function CartaoApadrinhar({ apadrinhar, className = '' }: { apadrinhar: A
         {apadrinhar.titulo}
       </h3>
       <p className="mt-1.5 text-[15px] leading-snug text-white/90">{apadrinhar.texto}</p>
+      <p className="mt-3 rounded-[12px] bg-black/20 px-3 py-2.5 text-[14px] leading-snug text-white">
+        <b>A cartinha é um extra.</b> A doação de brinquedos no sábado continua valendo: pode levar o seu brinquedo
+        normalmente, mesmo sem apadrinhar.
+      </p>
       <a
         href={apadrinhar.url}
         target="_blank"
