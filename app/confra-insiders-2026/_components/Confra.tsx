@@ -3,13 +3,15 @@
 import { useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import { ArrowDown, Check, Loader2, Lock, PartyPopper, UserPlus } from 'lucide-react'
-import { CONFRA, limparNome, nomeCompletoValido } from '@/lib/confra-insiders/config'
+import { CONFRA, limparNome, nomeCompletoValido, reais } from '@/lib/confra-insiders/config'
+import { Pagamento, type ResumoPagamento } from './Pagamento'
 
 type Confirmacao = { vai: boolean; leva_convidado: boolean; convidado_nome: string | null } | null
+export type Resposta = { nome: string; confirmacao: Confirmacao; pagamento: ResumoPagamento; email: string | null }
 
 const LARANJA = '#FF4800'
 
-function formatarCpf(v: string) {
+export function formatarCpf(v: string) {
   const d = v.replace(/\D/g, '').slice(0, 11)
   return d.replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2')
 }
@@ -24,7 +26,7 @@ export function Confra() {
   const formRef = useRef<HTMLDivElement>(null)
   const [cpf, setCpf] = useState('')
   const [nome, setNome] = useState('')
-  const [etapa, setEtapa] = useState<'cpf' | 'form' | 'feito'>('cpf')
+  const [etapa, setEtapa] = useState<'cpf' | 'form' | 'pagar' | 'feito'>('cpf')
   const [carregando, setCarregando] = useState(false)
   const [erro, setErro] = useState('')
   const [vai, setVai] = useState<boolean | null>(null)
@@ -32,6 +34,8 @@ export function Confra() {
   const [convidado, setConvidado] = useState('')
   const [maior18, setMaior18] = useState(false)
   const [salvo, setSalvo] = useState<Confirmacao>(null)
+  const [pagamento, setPagamento] = useState<ResumoPagamento | null>(null)
+  const [emailMascarado, setEmailMascarado] = useState<string | null>(null)
 
   async function chamar(corpo: object) {
     setCarregando(true)
@@ -43,8 +47,10 @@ export function Confra() {
         body: JSON.stringify({ cpf, ...corpo }),
       })
       const d = await r.json()
+      if (d?.pagamento) setPagamento(d.pagamento)
       if (!r.ok) throw new Error(d.error || 'Algo deu errado. Tente de novo.')
-      return d as { nome: string; confirmacao: Confirmacao }
+      setEmailMascarado(d.email ?? null)
+      return d as Resposta
     } catch (e) {
       setErro(e instanceof Error ? e.message : 'Algo deu errado. Tente de novo.')
       return null
@@ -67,7 +73,7 @@ export function Confra() {
       setConvidado(c.convidado_nome ?? '')
       setMaior18(!!c.convidado_nome)
     }
-    setEtapa(c ? 'feito' : 'form')
+    setEtapa(!c ? 'form' : c.vai && d.pagamento.falta > 0 ? 'pagar' : 'feito')
   }
 
   const nomeConvidado = limparNome(convidado)
@@ -93,8 +99,10 @@ export function Confra() {
     })
     if (!d) return
     setSalvo(d.confirmacao)
-    setEtapa('feito')
+    setEtapa(d.confirmacao?.vai && d.pagamento.falta > 0 ? 'pagar' : 'feito')
   }
+
+  const pessoasNoForm = vai ? (levaConvidado ? 2 : 1) : 0
 
   return (
     <main className="min-h-[100dvh] overflow-x-hidden bg-[#0B0B0B] text-[#F7F7F7] selection:bg-[#FF4800] selection:text-black">
@@ -264,10 +272,46 @@ export function Confra() {
                 </motion.div>
               )}
 
+              {vai && (
+                <div className="mt-8 flex items-center justify-between gap-4 rounded-[16px] border border-white/10 bg-black/40 px-5 py-4">
+                  <div>
+                    <p className="text-[13px] uppercase tracking-[0.12em] text-white/45">Valor</p>
+                    <p className="mt-0.5 text-[14px] text-white/60">
+                      {pagamento && pagamento.pagas > 0
+                        ? `Você já pagou ${reais(pagamento.valorPago)}`
+                        : `${reais(CONFRA.valorPorPessoa)} por pessoa · Pix ou cartão`}
+                    </p>
+                  </div>
+                  <p className="text-[24px] font-black tabular-nums">
+                    {reais(Math.max(0, pessoasNoForm - (pagamento?.pagas ?? 0)) * CONFRA.valorPorPessoa)}
+                  </p>
+                </div>
+              )}
+
               <Erro texto={erro} />
-              <BotaoPrincipal carregando={carregando}>{vai === false ? 'Enviar resposta' : 'Confirmar presença'}</BotaoPrincipal>
+              <BotaoPrincipal carregando={carregando}>
+                {vai === false ? 'Enviar resposta' : pagamento && pagamento.pagas >= pessoasNoForm ? 'Salvar' : 'Continuar para o pagamento'}
+              </BotaoPrincipal>
               <p className="mt-4 text-center text-[13px] text-white/40">{CONFRA.aviso}</p>
             </form>
+          )}
+
+          {etapa === 'pagar' && salvo && pagamento && (
+            <Pagamento
+              cpf={cpf}
+              nome={nome}
+              convidado={salvo.leva_convidado ? salvo.convidado_nome || 'Convidado' : null}
+              pagamento={pagamento}
+              emailMascarado={emailMascarado}
+              onAtualizar={p => {
+                setPagamento(p)
+                if (p.falta === 0) setEtapa('feito')
+              }}
+              onVoltar={() => {
+                setErro('')
+                setEtapa('form')
+              }}
+            />
           )}
 
           {etapa === 'feito' && salvo && (
@@ -280,9 +324,21 @@ export function Confra() {
               </h2>
               <p className="mt-3 text-[16px] leading-snug text-white/70">
                 {salvo.vai
-                  ? 'Sua presença está garantida na Confra Insiders. Agora é aguardar as próximas novidades: o local e o desafio surpresa a gente revela em breve.'
+                  ? `Pagamento recebido e presença garantida na Confra Insiders.${
+                      emailMascarado ? ` O comprovante vai para ${emailMascarado}.` : ''
+                    } Agora é aguardar as próximas novidades: o local e o desafio surpresa a gente revela em breve.`
                   : 'Vamos sentir sua falta. Se mudar de ideia, é só entrar de novo com o seu CPF.'}
               </p>
+              {!salvo.vai && pagamento && pagamento.valorPago > 0 ? (
+                <p className="mt-3 rounded-[12px] bg-[#FFD60A]/10 px-4 py-3 text-[14px] text-[#FFD60A]">
+                  Você já tinha pago {reais(pagamento.valorPago)}. Fala com a gente para combinar a devolução.
+                </p>
+              ) : null}
+              {salvo.vai && pagamento && pagamento.pagas > pagamento.pessoas ? (
+                <p className="mt-3 rounded-[12px] bg-[#FFD60A]/10 px-4 py-3 text-[14px] text-[#FFD60A]">
+                  Você pagou por {pagamento.pagas} pessoas. Se o convidado não for, fala com a gente.
+                </p>
+              ) : null}
               <dl className="mt-6 divide-y divide-white/10 rounded-[18px] border border-white/10">
                 <Item rotulo="Quando" valor={`${CONFRA.dataTexto} · ${CONFRA.horario}`} />
                 <Item rotulo="Onde" valor={CONFRA.local ?? CONFRA.localPendente} />
@@ -292,6 +348,7 @@ export function Confra() {
                     valor={salvo.leva_convidado ? salvo.convidado_nome || 'Vai levar, nome ainda não informado' : 'Sem convidado'}
                   />
                 ) : null}
+                {salvo.vai && pagamento ? <Item rotulo="Pagamento" valor={`${reais(pagamento.valorPago)} pago`} /> : null}
               </dl>
               <button
                 type="button"
@@ -336,7 +393,7 @@ function Opcoes({ valor, onChange, sim, nao }: { valor: boolean | null; onChange
   )
 }
 
-function BotaoPrincipal({ carregando, children }: { carregando: boolean; children: React.ReactNode }) {
+export function BotaoPrincipal({ carregando, children }: { carregando: boolean; children: React.ReactNode }) {
   return (
     <button
       type="submit"
@@ -349,7 +406,7 @@ function BotaoPrincipal({ carregando, children }: { carregando: boolean; childre
   )
 }
 
-function Erro({ texto }: { texto: string }) {
+export function Erro({ texto }: { texto: string }) {
   return texto ? (
     <p role="alert" className="mt-4 rounded-[12px] bg-[#FF453A]/15 px-4 py-3 text-[15px] text-[#FF8A80]">
       {texto}
@@ -357,7 +414,7 @@ function Erro({ texto }: { texto: string }) {
   ) : null
 }
 
-function Item({ rotulo, valor }: { rotulo: string; valor: string }) {
+export function Item({ rotulo, valor }: { rotulo: string; valor: string }) {
   return (
     <div className="flex items-start justify-between gap-4 px-5 py-4">
       <dt className="text-[13px] uppercase tracking-[0.12em] text-white/45">{rotulo}</dt>
