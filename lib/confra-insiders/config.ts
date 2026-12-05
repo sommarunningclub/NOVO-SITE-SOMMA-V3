@@ -26,6 +26,8 @@ export const CONFRA = {
   aviso: 'Evento para maiores de 18 anos. Beba com moderação.',
   /** Valor por pessoa (Insider e convidado), cobrado no Asaas. A conta é sempre do servidor. */
   valorPorPessoa: 35,
+  /** Para que serve o valor (pedido do Alex em 05/12). */
+  valorPara: 'O valor ajuda na alimentação do dia: almoço e pizza artesanal à noite.',
 } as const
 
 /** Quantas pessoas a confirmação leva: 0 se não vai, 1 sozinho, 2 com convidado. */

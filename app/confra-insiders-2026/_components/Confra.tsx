@@ -309,7 +309,8 @@ export function Confra() {
               )}
 
               {vai && (
-                <div className="mt-8 flex items-center justify-between gap-4 rounded-[16px] border border-white/10 bg-black/40 px-5 py-4">
+                <div className="mt-8 rounded-[16px] border border-white/10 bg-black/40 px-5 py-4">
+                <div className="flex items-center justify-between gap-4">
                   <div>
                     <p className="text-[13px] uppercase tracking-[0.12em] text-white/45">Valor</p>
                     <p className="mt-0.5 text-[14px] text-white/60">
@@ -321,6 +322,8 @@ export function Confra() {
                   <p className="text-[24px] font-black tabular-nums">
                     {reais(Math.max(0, pessoasNoForm - (pagamento?.pagas ?? 0)) * CONFRA.valorPorPessoa)}
                   </p>
+                </div>
+                <p className="mt-3 border-t border-white/10 pt-3 text-[14px] leading-snug text-white/60">{CONFRA.valorPara}</p>
                 </div>
               )}
 
