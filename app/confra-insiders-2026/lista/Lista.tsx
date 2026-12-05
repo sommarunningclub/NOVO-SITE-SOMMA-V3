@@ -5,7 +5,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 type Situacao = 'pago' | 'pago_parcial' | 'pix_aberto' | 'recusado' | 'sem_pagamento' | 'nao_vai' | 'sem_resposta'
 
 type Linha = {
+  id: string
   nome: string
+  levaConvidado: boolean
+  convidadoNome: string | null
   situacao: Situacao
   vai: boolean | null
   convidado: string | null
@@ -86,30 +89,50 @@ export function Lista() {
   const [carregando, setCarregando] = useState(false)
   const [filtro, setFiltro] = useState<(typeof FILTROS)[number]['id']>('todos')
   const [busca, setBusca] = useState('')
+  const [editando, setEditando] = useState<string | null>(null)
+  const [aviso, setAviso] = useState('')
 
-  const carregar = useCallback(async (c: string) => {
+  const carregar = useCallback(async (c: string, extra: object = {}): Promise<boolean> => {
     setCarregando(true)
     setErro('')
     try {
       const r = await fetch('/api/confra-insiders/lista', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ codigo: c }),
+        body: JSON.stringify({ codigo: c, ...extra }),
       })
       const j = await r.json()
       if (!r.ok) {
         setErro(j.error || 'Erro.')
         if (r.status === 401) sessionStorage.removeItem(CHAVE)
-        return
+        return false
       }
       sessionStorage.setItem(CHAVE, c)
       setDados(j)
+      return true
     } catch {
       setErro('Sem conexão. Tente de novo.')
+      return false
     } finally {
       setCarregando(false)
     }
   }, [])
+
+  async function salvarEdicao(id: string, campos: object) {
+    if (await carregar(codigo, { acao: 'editar', insider_id: id, ...campos })) {
+      setEditando(null)
+      setAviso('Confirmação atualizada.')
+    }
+  }
+
+  async function apagar(l: Linha) {
+    const pago = l.valorPago ? `\n\n${l.nome.split(' ')[0]} já pagou ${reais(l.valorPago)}. O pagamento continua registrado; a devolução é com vocês.` : ''
+    if (!window.confirm(`Apagar a confirmação de ${l.nome}?${pago}`)) return
+    if (await carregar(codigo, { acao: 'apagar', insider_id: l.id })) {
+      setEditando(null)
+      setAviso(`Confirmação de ${l.nome} apagada.`)
+    }
+  }
 
   useEffect(() => {
     const salvo = sessionStorage.getItem(CHAVE)
@@ -121,9 +144,16 @@ export function Lista() {
 
   useEffect(() => {
     if (!dados) return
+    if (editando) return
     const t = setInterval(() => carregar(codigo), 30000)
     return () => clearInterval(t)
-  }, [dados, codigo, carregar])
+  }, [dados, codigo, carregar, editando])
+
+  useEffect(() => {
+    if (!aviso) return
+    const t = setTimeout(() => setAviso(''), 4000)
+    return () => clearTimeout(t)
+  }, [aviso])
 
   const visiveis = useMemo(() => {
     if (!dados) return []
@@ -227,7 +257,7 @@ export function Lista() {
           </p>
         )}
 
-        <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
           <Numero valor={reais(t.arrecadado)} rotulo="Arrecadado" destaque />
           <Numero valor={`${t.pessoasPagas}/${t.pessoasConfirmadas}`} rotulo="Pessoas pagas / confirmadas" />
           <Numero valor={reais(t.aReceber)} rotulo="Falta receber dos confirmados" />
@@ -238,6 +268,16 @@ export function Lista() {
           <Numero valor={`${t.semResposta} · ${t.naoVao}`} rotulo="Sem resposta · não vão" />
           <Numero valor={`${t.openPagos}/${t.openConfirmados}`} rotulo="Opens de cerveja pagos / pedidos" />
         </div>
+
+        {(aviso || erro) && (
+          <p
+            className={`mt-6 rounded-2xl border px-4 py-3 text-sm ${
+              erro ? 'border-[#FF453A]/30 bg-[#FF453A]/10 text-[#FF8A80]' : 'border-[#30D158]/30 bg-[#30D158]/10 text-[#30D158]'
+            }`}
+          >
+            {erro || aviso}
+          </p>
+        )}
 
         <div className="mt-8 flex flex-wrap items-center gap-2">
           {FILTROS.map(f => {
@@ -265,7 +305,8 @@ export function Lista() {
         <ul className="mt-4 divide-y divide-white/10 rounded-2xl border border-white/10 bg-[#141414]">
           {visiveis.length === 0 && <li className="p-4 text-sm text-white/50">Ninguém aqui.</li>}
           {visiveis.map((l, i) => (
-            <li key={`${l.nome}-${i}`} className="flex flex-wrap items-start justify-between gap-3 p-4">
+            <li key={l.id || `${l.nome}-${i}`} className="p-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="font-semibold">{l.nome}</p>
                 {l.vai && (
@@ -298,11 +339,138 @@ export function Lista() {
                 ) : l.valorPago ? (
                   <span className="text-[13px] tabular-nums text-[#FFD60A]">Pagou {reais(l.valorPago)}</span>
                 ) : null}
+                {editando !== l.id && (
+                  <div className="mt-1 flex gap-3 text-[13px] font-semibold">
+                    <button onClick={() => setEditando(l.id)} className="text-white/70 hover:text-white">
+                      {l.vai === null ? 'Confirmar por ele' : 'Editar'}
+                    </button>
+                    {l.vai !== null && (
+                      <button onClick={() => apagar(l)} disabled={carregando} className="text-[#FF8A80]/80 hover:text-[#FF8A80]">
+                        Apagar
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
+              </div>
+              {editando === l.id && (
+                <Editor linha={l} salvando={carregando} onCancelar={() => setEditando(null)} onSalvar={c => salvarEdicao(l.id, c)} />
+              )}
             </li>
           ))}
         </ul>
       </div>
     </main>
+  )
+}
+
+function Escolha<T extends string | number | boolean>({
+  rotulo,
+  valor,
+  opcoes,
+  onChange,
+}: {
+  rotulo: string
+  valor: T | null
+  opcoes: { v: T; r: string }[]
+  onChange: (v: T) => void
+}) {
+  return (
+    <div>
+      <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-white/45">{rotulo}</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {opcoes.map(o => (
+          <button
+            key={String(o.v)}
+            type="button"
+            onClick={() => onChange(o.v)}
+            className={`rounded-xl border px-3.5 py-2 text-[14px] font-semibold ${
+              valor === o.v ? 'border-[#ff4d00] bg-[#ff4d00] text-black' : 'border-white/15 text-white/75 hover:bg-white/5'
+            }`}
+          >
+            {o.r}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function Editor({
+  linha,
+  salvando,
+  onSalvar,
+  onCancelar,
+}: {
+  linha: Linha
+  salvando: boolean
+  onSalvar: (campos: object) => void
+  onCancelar: () => void
+}) {
+  const [vai, setVai] = useState<boolean>(linha.vai ?? true)
+  const [comConvidado, setComConvidado] = useState(linha.levaConvidado)
+  const [convidado, setConvidado] = useState(linha.convidadoNome ?? '')
+  const [bebe, setBebe] = useState<boolean | null>(linha.bebe)
+  const [open, setOpen] = useState(linha.open)
+
+  const maxOpen = comConvidado ? 2 : 1
+  const openOpcoes = [
+    { v: 0, r: 'Sem open' },
+    { v: 1, r: comConvidado ? 'Open para 1' : 'Com open' },
+    ...(comConvidado ? [{ v: 2, r: 'Open para os 2' }] : []),
+  ]
+
+  return (
+    <form
+      onSubmit={e => {
+        e.preventDefault()
+        onSalvar({
+          vai,
+          leva_convidado: vai && comConvidado,
+          convidado_nome: vai && comConvidado ? convidado : '',
+          bebe: vai ? bebe : null,
+          open_pessoas: vai && bebe ? Math.min(open, maxOpen) : 0,
+        })
+      }}
+      className="mt-4 space-y-4 rounded-2xl border border-white/10 bg-black/40 p-4"
+    >
+      <Escolha rotulo="Presença" valor={vai} onChange={setVai} opcoes={[{ v: true, r: 'Vai' }, { v: false, r: 'Não vai' }]} />
+      {vai && (
+        <>
+          <Escolha
+            rotulo="Convidado"
+            valor={comConvidado}
+            onChange={v => {
+              setComConvidado(v)
+              if (!v) setOpen(o => Math.min(o, 1))
+            }}
+            opcoes={[{ v: false, r: 'Sem convidado' }, { v: true, r: 'Com convidado' }]}
+          />
+          {comConvidado && (
+            <input
+              value={convidado}
+              onChange={e => setConvidado(e.target.value.slice(0, 80))}
+              placeholder="Nome e sobrenome do convidado (pode ficar em branco)"
+              className="w-full rounded-xl border border-white/15 bg-black px-3.5 py-2.5 text-[15px] outline-none focus:border-[#ff4d00]"
+            />
+          )}
+          <Escolha rotulo="Bebe bebida alcoólica" valor={bebe} onChange={setBebe} opcoes={[{ v: true, r: 'Sim' }, { v: false, r: 'Não' }]} />
+          {bebe && <Escolha rotulo="Open de cerveja (R$ 35 por pessoa)" valor={Math.min(open, maxOpen)} onChange={setOpen} opcoes={openOpcoes} />}
+        </>
+      )}
+      {linha.valorPago > 0 && (
+        <p className="text-[13px] text-[#FFD60A]">
+          Já pagou {reais(linha.valorPago)}. Se a mudança aumentar o valor, a diferença aparece para ele pagar na página; se diminuir, a devolução é com vocês.
+        </p>
+      )}
+      <div className="flex gap-2">
+        <button disabled={salvando} className="rounded-xl bg-[#ff4d00] px-5 py-2.5 text-[14px] font-bold text-black disabled:opacity-50">
+          {salvando ? 'Salvando...' : 'Salvar'}
+        </button>
+        <button type="button" onClick={onCancelar} className="rounded-xl border border-white/20 px-5 py-2.5 text-[14px] font-semibold">
+          Cancelar
+        </button>
+      </div>
+    </form>
   )
 }

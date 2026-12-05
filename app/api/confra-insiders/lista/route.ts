@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { getServiceSupabase } from '@/lib/supabase'
 import { clientIp, rateLimit } from '@/lib/rate-limit'
-import { openDaConfirmacao, pessoasDaConfirmacao } from '@/lib/confra-insiders/config'
+import { limparNome, nomeCompletoValido, openDaConfirmacao, pessoasDaConfirmacao } from '@/lib/confra-insiders/config'
 import {
+  ajustarPixAberto,
   carregarPagamentos,
   resumir,
   sincronizar,
@@ -42,7 +44,7 @@ export async function POST(req: NextRequest) {
   const limite = await rateLimit(`confra-lista:${clientIp(req)}`, 40, 600)
   if (!limite.ok) return NextResponse.json({ error: 'Muitas tentativas. Espere alguns minutos.' }, { status: 429 })
 
-  let body: { codigo?: unknown } = {}
+  let body: Record<string, unknown> = {}
   try {
     body = await req.json()
   } catch {}
@@ -52,6 +54,13 @@ export async function POST(req: NextRequest) {
 
   const supabase = getServiceSupabase()
   if (!supabase) return NextResponse.json({ error: 'Erro de configuração.' }, { status: 500 })
+
+  // Edição pela equipe: muda ou apaga a confirmação de um Insider e, em
+  // seguida, devolve a lista atualizada. Pagamentos feitos nunca são apagados.
+  if (body.acao === 'editar' || body.acao === 'apagar') {
+    const falha = await editar(supabase, body)
+    if (falha) return NextResponse.json({ error: falha }, { status: 400 })
+  }
 
   const [conf, ins] = await Promise.all([
     supabase
@@ -125,10 +134,13 @@ export async function POST(req: NextRequest) {
     else situacao = 'sem_pagamento'
 
     return {
+      id,
       nome: (c?.nome as string) || nomes.get(id) || '',
       situacao,
       vai: c ? (c.vai as boolean) : null,
       convidado: c?.leva_convidado ? (c.convidado_nome as string | null) || 'Nome a informar' : null,
+      levaConvidado: !!c?.leva_convidado,
+      convidadoNome: (c?.convidado_nome as string | null) ?? null,
       pessoas,
       pessoasPagas: r.pagas,
       bebe: c ? ((c.bebe as boolean | null) ?? null) : null,
@@ -165,4 +177,61 @@ export async function POST(req: NextRequest) {
   }
 
   return NextResponse.json({ linhas, totais, pagamentosOk }, { headers: { 'Cache-Control': 'no-store' } })
+}
+
+async function editar(supabase: SupabaseClient, body: Record<string, unknown>): Promise<string | null> {
+  const insiderId = String(body.insider_id ?? '')
+  if (!/^[0-9a-f-]{36}$/i.test(insiderId)) return 'Insider inválido.'
+  const { data: insider } = await supabase.from('dados_insiders').select('id, nome').eq('id', insiderId).maybeSingle()
+  if (!insider) return 'Insider não encontrado.'
+
+  if (body.acao === 'apagar') {
+    const { error } = await supabase.from('confra_insiders_2026').delete().eq('insider_id', insiderId)
+    if (error) {
+      console.error('[confra-lista] erro ao apagar:', error.message)
+      return 'Não deu para apagar. Tente de novo.'
+    }
+    console.log('[confra-lista] confirmação apagada pela equipe:', insiderId)
+  } else {
+    const vai = body.vai === true
+    const levaConvidado = vai && body.leva_convidado === true
+    const convidado = levaConvidado ? limparNome(body.convidado_nome) : ''
+    if (convidado && !nomeCompletoValido(convidado)) return 'Escreva nome e sobrenome do convidado.'
+    const bebe = vai && typeof body.bebe === 'boolean' ? body.bebe : null
+    const openPessoas = bebe ? Math.max(0, Math.min(Number(body.open_pessoas) || 0, levaConvidado ? 2 : 1)) : 0
+    const { error } = await supabase.from('confra_insiders_2026').upsert(
+      {
+        insider_id: insiderId,
+        nome: insider.nome,
+        vai,
+        leva_convidado: levaConvidado,
+        convidado_nome: convidado || null,
+        // A equipe responde pela idade do convidado quando edita.
+        convidado_maior_18: !!convidado,
+        bebe,
+        open_pessoas: openPessoas,
+        atualizado_em: new Date().toISOString(),
+      },
+      { onConflict: 'insider_id' }
+    )
+    if (error) {
+      console.error('[confra-lista] erro ao editar:', error.message)
+      return 'Não deu para salvar. Tente de novo.'
+    }
+  }
+
+  // Pix aberto que não bate mais com a nova resposta é cancelado no Asaas.
+  try {
+    const { data: c } = await supabase
+      .from('confra_insiders_2026')
+      .select('vai, leva_convidado, bebe, open_pessoas')
+      .eq('insider_id', insiderId)
+      .maybeSingle()
+    const linhas = await carregarPagamentos(supabase, insiderId)
+    const r = resumir(pessoasDaConfirmacao(c), openDaConfirmacao(c), linhas)
+    await ajustarPixAberto(supabase, linhas, { pessoas: r.falta, open: r.faltaOpen })
+  } catch (e) {
+    console.error('[confra-lista] ajuste de Pix:', e)
+  }
+  return null
 }
