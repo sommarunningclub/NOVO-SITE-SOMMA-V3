@@ -10,7 +10,7 @@ import {
   QrCode,
   ShieldCheck,
 } from "lucide-react";
-import { reais } from "@/lib/confra-insiders/config";
+import { CONFRA, reais } from "@/lib/confra-insiders/config";
 
 /** Espelho do ResumoPagamento do servidor (lib/confra-insiders/pagamento.ts). */
 export type ResumoPagamento = {
@@ -221,6 +221,9 @@ export function Pagamento({
           </dd>
         </div>
       </dl>
+      <p className="mt-3 px-1 text-[14px] leading-snug text-white/60">
+        {CONFRA.valorPara}
+      </p>
 
       {pagamento.cartaoEmAnalise ? (
         <p className="mt-6 flex items-start gap-3 rounded-[16px] border border-white/10 bg-black/40 px-5 py-4 text-[15px] leading-snug text-white/75">
