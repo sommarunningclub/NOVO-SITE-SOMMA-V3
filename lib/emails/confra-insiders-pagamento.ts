@@ -67,7 +67,7 @@ export function renderComprovanteEmail(d: DadosComprovante): string {
     bloco(
       `<div style="font-family:${TEXTO};font-size:12px;line-height:16px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:${LARANJA}">Pagamento confirmado</div>
        <div class="cf-h" style="margin-top:14px;font-family:${DISPLAY};font-size:46px;line-height:44px;text-transform:uppercase;color:#ffffff;letter-spacing:-1.5px">Tá pago,<br><span style="color:${LARANJA}">${nome || 'Insider'}!</span></div>
-       <p style="margin:18px 0 0;font-family:${TEXTO};font-size:16px;line-height:24px;color:#cfcfcf">Recebemos o seu pagamento e sua vaga na Confra Insiders está garantida. Agora é guardar o sábado. O desafio surpresa a gente revela no dia.</p>`,
+       <p style="margin:18px 0 0;font-family:${TEXTO};font-size:16px;line-height:24px;color:#cfcfcf">Recebemos o seu pagamento e sua vaga na Confra Insiders está garantida. Agora é guardar o fim de semana: tem lugar para dormir no rancho. O desafio surpresa a gente revela no dia.</p>`,
       { topo: 22, base: 28 }
     ),
     bloco(
@@ -75,7 +75,7 @@ export function renderComprovanteEmail(d: DadosComprovante): string {
         <tr><td style="padding:24px 24px 12px">
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
             <td style="font-family:${TEXTO};font-size:11px;line-height:14px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:${LARANJA}">Confra Insiders</td>
-            <td align="right" style="font-family:${DISPLAY};font-size:15px;line-height:15px;color:#ffffff">12.12</td>
+            <td align="right" style="font-family:${DISPLAY};font-size:15px;line-height:15px;color:#ffffff">12·13</td>
           </tr></table>
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:14px">
             ${linha('Quando', `${esc(CONFRA.dataTexto)} · ${esc(CONFRA.horario)}`)}
