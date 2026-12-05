@@ -246,9 +246,20 @@ export function Lista() {
               Presença e pagamento (R$ 35 por pessoa). Atualiza sozinho a cada 30 segundos.
             </p>
           </div>
-          <button onClick={exportar} className="rounded-xl border border-white/20 px-4 py-2 text-sm font-semibold hover:bg-white/10">
-            Exportar planilha
-          </button>
+          <div className="flex gap-2">
+            <button
+              onClick={async () => {
+                if (await carregar(codigo)) setAviso('Lista atualizada.')
+              }}
+              disabled={carregando}
+              className="rounded-xl bg-[#ff4d00] px-4 py-2 text-sm font-bold text-black hover:opacity-90 disabled:opacity-50"
+            >
+              {carregando ? 'Atualizando...' : 'Atualizar'}
+            </button>
+            <button onClick={exportar} className="rounded-xl border border-white/20 px-4 py-2 text-sm font-semibold hover:bg-white/10">
+              Exportar planilha
+            </button>
+          </div>
         </div>
 
         {!dados.pagamentosOk && (

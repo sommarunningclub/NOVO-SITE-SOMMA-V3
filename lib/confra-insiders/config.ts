@@ -34,7 +34,7 @@ export const CONFRA = {
   /** Open de cerveja opcional, por pessoa, para quem bebe. */
   valorOpen: 35,
   openTexto:
-    'Além das caixinhas de Michelob que sobraram, o open garante que a cerveja não acabe até o fim do dia.',
+    'Além das caixinhas de Michelob que sobraram, o open garante que a cerveja não acabe até o fim do rolê.',
 } as const
 
 /** Quantos opens de cerveja a confirmação pede (nunca mais que as pessoas). */
