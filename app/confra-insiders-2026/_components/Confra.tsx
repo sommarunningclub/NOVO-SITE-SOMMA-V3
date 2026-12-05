@@ -362,7 +362,7 @@ export function Confra() {
                 {salvo.vai
                   ? `Pagamento recebido e presença garantida na Confra Insiders.${
                       emailMascarado ? ` O comprovante vai para ${emailMascarado}.` : ''
-                    } Agora é aguardar as próximas novidades: o local e o desafio surpresa a gente revela em breve.`
+                    } O desafio surpresa a gente revela no dia.`
                   : 'Vamos sentir sua falta. Se mudar de ideia, é só entrar de novo com o seu CPF.'}
               </p>
               {!salvo.vai && pagamento && pagamento.valorPago > 0 ? (
@@ -386,6 +386,17 @@ export function Confra() {
                 ) : null}
                 {salvo.vai && pagamento ? <Item rotulo="Pagamento" valor={`${reais(pagamento.valorPago)} pago`} /> : null}
               </dl>
+              {salvo.vai && CONFRA.local ? (
+                <a
+                  href={CONFRA.localMapa}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-3 flex h-12 w-full items-center justify-center rounded-[14px] text-[16px] font-bold text-black"
+                  style={{ background: LARANJA }}
+                >
+                  Como chegar ao Rancho Moniz
+                </a>
+              ) : null}
               <button
                 type="button"
                 onClick={() => {

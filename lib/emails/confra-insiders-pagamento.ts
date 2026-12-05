@@ -60,7 +60,7 @@ export function renderComprovanteEmail(d: DadosComprovante): string {
     bloco(
       `<div style="font-family:${TEXTO};font-size:12px;line-height:16px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:${LARANJA}">Pagamento confirmado</div>
        <div class="cf-h" style="margin-top:14px;font-family:${DISPLAY};font-size:46px;line-height:44px;text-transform:uppercase;color:#ffffff;letter-spacing:-1.5px">Tá pago,<br><span style="color:${LARANJA}">${nome || 'Insider'}!</span></div>
-       <p style="margin:18px 0 0;font-family:${TEXTO};font-size:16px;line-height:24px;color:#cfcfcf">Recebemos o seu pagamento e sua vaga na Confra Insiders está garantida. Agora é guardar o sábado: o local e o desafio surpresa a gente revela em breve.</p>`,
+       <p style="margin:18px 0 0;font-family:${TEXTO};font-size:16px;line-height:24px;color:#cfcfcf">Recebemos o seu pagamento e sua vaga na Confra Insiders está garantida. Agora é guardar o sábado. O desafio surpresa a gente revela no dia.</p>`,
       { topo: 22, base: 28 }
     ),
     bloco(
@@ -72,7 +72,7 @@ export function renderComprovanteEmail(d: DadosComprovante): string {
           </tr></table>
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:14px">
             ${linha('Quando', `${esc(CONFRA.dataTexto)} · ${esc(CONFRA.horario)}`)}
-            ${linha('Onde', esc(CONFRA.local ?? CONFRA.localPendente))}
+            ${linha('Onde', CONFRA.local ? `${esc(CONFRA.local)}<br><a href="${esc(CONFRA.localMapa)}" style="color:${LARANJA};font-size:14px;text-decoration:none">Como chegar &rarr;</a>` : esc(CONFRA.localPendente))}
             ${linha('Quem vai', quem)}
             ${linha('Valor pago', `${esc(reais(d.valor))} <span style="font-weight:400;color:#8a8a8a">(${d.pessoas} × ${esc(reais(CONFRA.valorPorPessoa))})</span>`)}
             ${linha('Forma', forma)}
@@ -125,6 +125,7 @@ export function renderComprovanteTexto(d: DadosComprovante): string {
     '',
     `Quando: ${CONFRA.dataTexto} · ${CONFRA.horario}`,
     `Onde: ${CONFRA.local ?? CONFRA.localPendente}`,
+    ...(CONFRA.local ? [`Como chegar: ${CONFRA.localMapa}`] : []),
     `Quem vai: ${d.pessoas > 1 ? `você + ${d.convidado || 'convidado'}` : 'só você'}`,
     `Valor pago: ${reais(d.valor)} (${d.pessoas} × ${reais(CONFRA.valorPorPessoa)})`,
     `Forma: ${d.forma === 'PIX' ? 'Pix' : 'Cartão de crédito'}`,

@@ -1,6 +1,6 @@
 /**
  * Confra Insiders 2026: a confraternização de fim de ano dos Insiders do SOMMA.
- * Sem travessão na copy. Local ainda não divulgado: entra aqui quando o Alex passar.
+ * Sem travessão na copy. O local aparece só depois da confirmação (tela de confirmado e e-mail).
  */
 export const CONFRA = {
   titulo: 'Confra Insiders',
@@ -8,7 +8,9 @@ export const CONFRA = {
   data: '2026-12-12',
   dataTexto: 'Sábado, 12/12',
   horario: 'A partir das 11h',
-  local: null as string | null,
+  local: 'Rancho Moniz · BR-060, km 23, Gama (DF)' as string | null,
+  /** Busca no Google Maps (o rancho não tem endereço com número). */
+  localMapa: 'https://www.google.com/maps/search/?api=1&query=Rancho+Moniz+BR-060+km+23+Gama+DF',
   localPendente: 'Local revelado em breve, só para quem confirmar',
   chamada: 'O fim de ano é dos Insiders.',
   texto:
