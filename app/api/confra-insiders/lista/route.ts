@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getServiceSupabase } from '@/lib/supabase'
 import { clientIp, rateLimit } from '@/lib/rate-limit'
-import { pessoasDaConfirmacao } from '@/lib/confra-insiders/config'
+import { openDaConfirmacao, pessoasDaConfirmacao } from '@/lib/confra-insiders/config'
 import {
   carregarPagamentos,
   resumir,
@@ -54,7 +54,9 @@ export async function POST(req: NextRequest) {
   if (!supabase) return NextResponse.json({ error: 'Erro de configuração.' }, { status: 500 })
 
   const [conf, ins] = await Promise.all([
-    supabase.from('confra_insiders_2026').select('insider_id, nome, vai, leva_convidado, convidado_nome, atualizado_em'),
+    supabase
+      .from('confra_insiders_2026')
+      .select('insider_id, nome, vai, leva_convidado, convidado_nome, bebe, open_pessoas, atualizado_em'),
     supabase.from('dados_insiders').select('id, nome, ativo'),
   ])
   if (conf.error || ins.error) {
@@ -104,16 +106,20 @@ export async function POST(req: NextRequest) {
   const linhas = [...ids].map(id => {
     const c = confPorInsider.get(id)
     const ps = porInsider.get(id) ?? []
-    const pessoas = pessoasDaConfirmacao(c ? { vai: c.vai, leva_convidado: c.leva_convidado } : null)
-    const r = resumir(pessoas, ps)
+    const confirmacao = c
+      ? { vai: c.vai as boolean, leva_convidado: c.leva_convidado as boolean, bebe: c.bebe as boolean | null, open_pessoas: c.open_pessoas as number }
+      : null
+    const pessoas = pessoasDaConfirmacao(confirmacao)
+    const open = openDaConfirmacao(confirmacao)
+    const r = resumir(pessoas, open, ps)
     const pixAberto = ps.find(l => l.forma === 'PIX' && STATUS_ABERTOS.has(l.status))
     const recusas = ps.filter(l => l.status === 'RECUSADO').length
 
     let situacao: Situacao
     if (!c) situacao = 'sem_resposta'
     else if (!c.vai) situacao = 'nao_vai'
-    else if (r.falta === 0) situacao = 'pago'
-    else if (r.pagas > 0) situacao = 'pago_parcial'
+    else if (r.valorFalta === 0) situacao = 'pago'
+    else if (r.valorPago > 0) situacao = 'pago_parcial'
     else if (pixAberto) situacao = 'pix_aberto'
     else if (recusas > 0) situacao = 'recusado'
     else situacao = 'sem_pagamento'
@@ -125,6 +131,9 @@ export async function POST(req: NextRequest) {
       convidado: c?.leva_convidado ? (c.convidado_nome as string | null) || 'Nome a informar' : null,
       pessoas,
       pessoasPagas: r.pagas,
+      bebe: c ? ((c.bebe as boolean | null) ?? null) : null,
+      open,
+      openPagas: r.openPagas,
       valorPago: r.valorPago,
       valorFalta: r.valorFalta,
       formas: r.formasPagas,
@@ -144,6 +153,8 @@ export async function POST(req: NextRequest) {
     confirmados: confirmados.length,
     pessoasConfirmadas: confirmados.reduce((s, l) => s + l.pessoas, 0),
     pessoasPagas: linhas.reduce((s, l) => s + l.pessoasPagas, 0),
+    openConfirmados: confirmados.reduce((s, l) => s + l.open, 0),
+    openPagos: linhas.reduce((s, l) => s + l.openPagas, 0),
     arrecadado: linhas.reduce((s, l) => s + l.valorPago, 0),
     aReceber: confirmados.reduce((s, l) => s + l.valorFalta, 0),
     pagos: linhas.filter(l => l.situacao === 'pago').length,

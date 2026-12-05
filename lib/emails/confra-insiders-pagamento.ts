@@ -27,9 +27,13 @@ const primeiro = (nome: string) => {
 
 export type DadosComprovante = {
   nome: string
+  /** Entradas pagas nesta cobrança. */
   pessoas: number
+  /** Opens de cerveja pagos nesta cobrança. */
+  open: number
   valor: number
   forma: 'PIX' | 'CREDIT_CARD'
+  comConvidado: boolean
   convidado: string | null
   base?: string
 }
@@ -40,8 +44,11 @@ export function renderComprovanteEmail(d: DadosComprovante): string {
   const base = d.base ?? SITE
   const nome = esc(primeiro(d.nome))
   const forma = d.forma === 'PIX' ? 'Pix' : 'Cartão de crédito'
-  const quem =
-    d.pessoas > 1 ? `Você + ${d.convidado ? esc(d.convidado) : 'convidado'}` : 'Só você'
+  const quem = d.comConvidado ? `Você + ${d.convidado ? esc(d.convidado) : 'convidado'}` : 'Só você'
+  const itens = [
+    d.pessoas ? `${d.pessoas} × entrada (${esc(reais(CONFRA.valorPorPessoa))})` : '',
+    d.open ? `${d.open} × open de cerveja (${esc(reais(CONFRA.valorOpen))})` : '',
+  ].filter(Boolean).join(' + ')
 
   const linha = (rotulo: string, valor: string) => `
     <tr>
@@ -74,7 +81,8 @@ export function renderComprovanteEmail(d: DadosComprovante): string {
             ${linha('Quando', `${esc(CONFRA.dataTexto)} · ${esc(CONFRA.horario)}`)}
             ${linha('Onde', CONFRA.local ? `${esc(CONFRA.local)}<br><a href="${esc(CONFRA.localMapa)}" style="color:${LARANJA};font-size:14px;text-decoration:none">Como chegar &rarr;</a>` : esc(CONFRA.localPendente))}
             ${linha('Quem vai', quem)}
-            ${linha('Valor pago', `${esc(reais(d.valor))} <span style="font-weight:400;color:#8a8a8a">(${d.pessoas} × ${esc(reais(CONFRA.valorPorPessoa))})</span>`)}
+            ${d.open ? linha('Open', `Cerveja garantida para ${d.open === 1 ? '1 pessoa' : `${d.open} pessoas`}`) : ''}
+            ${linha('Valor pago', `${esc(reais(d.valor))}<br><span style="font-weight:400;font-size:13px;color:#8a8a8a">${itens}</span>`)}
             ${linha('Forma', forma)}
           </table>
         </td></tr>
@@ -126,8 +134,9 @@ export function renderComprovanteTexto(d: DadosComprovante): string {
     `Quando: ${CONFRA.dataTexto} · ${CONFRA.horario}`,
     `Onde: ${CONFRA.local ?? CONFRA.localPendente}`,
     ...(CONFRA.local ? [`Como chegar: ${CONFRA.localMapa}`] : []),
-    `Quem vai: ${d.pessoas > 1 ? `você + ${d.convidado || 'convidado'}` : 'só você'}`,
-    `Valor pago: ${reais(d.valor)} (${d.pessoas} × ${reais(CONFRA.valorPorPessoa)})`,
+    `Quem vai: ${d.comConvidado ? `você + ${d.convidado || 'convidado'}` : 'só você'}`,
+    ...(d.open ? [`Open de cerveja: ${d.open === 1 ? '1 pessoa' : `${d.open} pessoas`}`] : []),
+    `Valor pago: ${reais(d.valor)}`,
     `Forma: ${d.forma === 'PIX' ? 'Pix' : 'Cartão de crédito'}`,
     '',
     `Para ver ou mudar o convidado: ${URL_PAGINA}`,

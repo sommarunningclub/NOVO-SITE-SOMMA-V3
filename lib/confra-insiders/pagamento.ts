@@ -39,6 +39,8 @@ export type LinhaPagamento = {
   nome: string | null
   email: string | null
   pessoas: number
+  /** Quantas pessoas desta cobrança levam o open de cerveja. */
+  open_pessoas: number
   valor: number
   forma: 'PIX' | 'CREDIT_CARD'
   status: string
@@ -100,25 +102,50 @@ function erroAmigavel(data: { errors?: { code?: string; description?: string }[]
 
 /* ───────────────────────── leitura e resumo ───────────────────────── */
 
+/** O que uma cobrança cobre: entradas (pessoas) e opens de bebida. */
+export type Pedido = { pessoas: number; open: number }
+
+const valorDo = (p: Pedido) => p.pessoas * CONFRA.valorPorPessoa + p.open * CONFRA.valorOpen
+
+function descricao(p: Pedido): string {
+  const partes = [
+    p.pessoas ? (p.pessoas === 1 ? '1 pessoa' : `${p.pessoas} pessoas`) : '',
+    p.open ? `open de cerveja (${p.open})` : '',
+  ].filter(Boolean)
+  return `Confra Insiders 2026 · ${partes.join(' + ')}`
+}
+
+// Linha do banco com números de verdade (numeric chega como string).
+function normalizar(l: Record<string, unknown>): LinhaPagamento {
+  return { ...l, valor: Number(l.valor), pessoas: Number(l.pessoas), open_pessoas: Number(l.open_pessoas ?? 0) } as LinhaPagamento
+}
+
 export async function carregarPagamentos(supabase: SupabaseClient, insiderId?: string): Promise<LinhaPagamento[]> {
   let q = supabase.from(TABELA).select('*').order('criado_em', { ascending: false })
   if (insiderId) q = q.eq('insider_id', insiderId)
   const { data, error } = await q
   if (error) throw new Error(error.message)
-  return (data ?? []).map(l => ({ ...l, valor: Number(l.valor), pessoas: Number(l.pessoas) })) as LinhaPagamento[]
+  return (data ?? []).map(normalizar)
 }
 
 export type ResumoPagamento = {
   valorPorPessoa: number
+  valorOpen: number
   /** Pessoas da confirmação atual (0, 1 ou 2). */
   pessoas: number
   /** Pessoas já pagas, somando todas as cobranças pagas. */
   pagas: number
-  /** Pessoas que faltam pagar. */
+  /** Pessoas que faltam pagar (entrada). */
   falta: number
+  /** Pessoas com open de bebidas na confirmação atual (0 se não quis). */
+  open: number
+  openPagas: number
+  /** Opens que faltam pagar. */
+  faltaOpen: number
+  /** Total que falta pagar (entradas + opens). */
   valorFalta: number
   valorPago: number
-  pix: { valor: number; pessoas: number; payload: string; imagem: string } | null
+  pix: { valor: number; pessoas: number; open: number; payload: string; imagem: string } | null
   /** Recusa de cartão mais recente, se for a última tentativa. */
   recusa: string | null
   formasPagas: ('PIX' | 'CREDIT_CARD')[]
@@ -127,27 +154,40 @@ export type ResumoPagamento = {
   cartaoEmAnalise: boolean
 }
 
-export function resumir(pessoas: number, linhas: LinhaPagamento[]): ResumoPagamento {
+export function resumir(pessoas: number, open: number, linhas: LinhaPagamento[]): ResumoPagamento {
   const pagas = linhas.filter(l => STATUS_PAGOS.has(l.status))
   const pessoasPagas = pagas.reduce((s, l) => s + l.pessoas, 0)
+  const openPagas = pagas.reduce((s, l) => s + l.open_pessoas, 0)
   const falta = Math.max(0, pessoas - pessoasPagas)
+  const faltaOpen = Math.max(0, open - openPagas)
+  const pendente = falta + faltaOpen > 0
   const pixAberto = linhas.find(l => l.forma === 'PIX' && STATUS_ABERTOS.has(l.status) && l.pix_payload)
   const ultima = linhas[0]
   return {
     valorPorPessoa: CONFRA.valorPorPessoa,
+    valorOpen: CONFRA.valorOpen,
     pessoas,
     pagas: pessoasPagas,
     falta,
-    valorFalta: falta * CONFRA.valorPorPessoa,
+    open,
+    openPagas,
+    faltaOpen,
+    valorFalta: valorDo({ pessoas: falta, open: faltaOpen }),
     valorPago: pagas.reduce((s, l) => s + l.valor, 0),
     pix:
-      pixAberto && pixAberto.pessoas === falta
-        ?{ valor: pixAberto.valor, pessoas: pixAberto.pessoas, payload: pixAberto.pix_payload!, imagem: pixAberto.pix_imagem ?? '' }
+      pixAberto && pixAberto.pessoas === falta && pixAberto.open_pessoas === faltaOpen
+        ? {
+            valor: pixAberto.valor,
+            pessoas: pixAberto.pessoas,
+            open: pixAberto.open_pessoas,
+            payload: pixAberto.pix_payload!,
+            imagem: pixAberto.pix_imagem ?? '',
+          }
         : null,
-    recusa: ultima && ultima.status === 'RECUSADO' && falta > 0 ? ultima.erro : null,
+    recusa: ultima && ultima.status === 'RECUSADO' && pendente ? ultima.erro : null,
     formasPagas: [...new Set(pagas.map(l => l.forma))],
     pagoEm: pagas.map(l => l.pago_em).filter(Boolean).sort().at(-1) ?? null,
-    cartaoEmAnalise: falta > 0 && linhas.some(l => l.forma === 'CREDIT_CARD' && STATUS_ABERTOS.has(l.status)),
+    cartaoEmAnalise: pendente && linhas.some(l => l.forma === 'CREDIT_CARD' && STATUS_ABERTOS.has(l.status)),
   }
 }
 
@@ -203,7 +243,7 @@ export async function aplicarWebhook(supabase: SupabaseClient, evento: string, p
   try {
     const { data } = await supabase.from(TABELA).select('*').eq('asaas_payment_id', pagamento.id).maybeSingle()
     if (!data) return
-    const linha = { ...data, valor: Number(data.valor), pessoas: Number(data.pessoas) } as LinhaPagamento
+    const linha = normalizar(data)
     const status = evento === 'PAYMENT_DELETED' || pagamento.deleted ? 'CANCELADO' : pagamento.status
     if (status) await aplicarStatus(supabase, linha, status)
   } catch (e) {
@@ -232,7 +272,7 @@ async function enviarComprovanteUmaVez(supabase: SupabaseClient, linha: LinhaPag
   }
   const { data: conf } = await supabase
     .from('confra_insiders_2026')
-    .select('convidado_nome')
+    .select('leva_convidado, convidado_nome')
     .eq('insider_id', linha.insider_id)
     .maybeSingle()
 
@@ -242,9 +282,11 @@ async function enviarComprovanteUmaVez(supabase: SupabaseClient, linha: LinhaPag
           email,
           nome: linha.nome ?? '',
           pessoas: linha.pessoas,
+          open: linha.open_pessoas,
           valor: linha.valor,
           forma: linha.forma,
-          convidado: linha.pessoas > 1 ? conf?.convidado_nome ?? null : null,
+          comConvidado: !!conf?.leva_convidado,
+          convidado: conf?.leva_convidado ? conf?.convidado_nome ?? null : null,
         })
       ).ok
     : false
@@ -294,10 +336,11 @@ export class ErroPagamento extends Error {}
 
 /**
  * Depois de mudar a resposta: Pix aberto que não bate mais com o que falta
- * (não vai mais, tirou ou incluiu convidado) é cancelado. Nunca lança.
+ * (não vai mais, tirou ou incluiu convidado ou open) é cancelado. Nunca lança.
  */
-export async function ajustarPixAberto(supabase: SupabaseClient, linhas: LinhaPagamento[], falta: number): Promise<void> {
-  for (const l of linhas.filter(l => l.forma === 'PIX' && STATUS_ABERTOS.has(l.status) && l.pessoas !== falta)) {
+export async function ajustarPixAberto(supabase: SupabaseClient, linhas: LinhaPagamento[], pedido: Pedido): Promise<void> {
+  const naoBate = (l: LinhaPagamento) => l.pessoas !== pedido.pessoas || l.open_pessoas !== pedido.open
+  for (const l of linhas.filter(l => l.forma === 'PIX' && STATUS_ABERTOS.has(l.status) && naoBate(l))) {
     try {
       await cancelarPix(supabase, l)
     } catch (e) {
@@ -329,13 +372,13 @@ async function cancelarPix(supabase: SupabaseClient, linha: LinhaPagamento) {
 export async function gerarPix(
   supabase: SupabaseClient,
   insider: Insider,
-  falta: number,
+  pedido: Pedido,
   linhas: LinhaPagamento[],
   email: string | null
 ): Promise<void> {
-  if (falta < 1) return
+  if (pedido.pessoas + pedido.open < 1) return
   const abertos = linhas.filter(l => l.forma === 'PIX' && STATUS_ABERTOS.has(l.status))
-  const igual = abertos.find(l => l.pessoas === falta && l.pix_payload)
+  const igual = abertos.find(l => l.pessoas === pedido.pessoas && l.open_pessoas === pedido.open && l.pix_payload)
   for (const l of abertos) {
     if (l === igual) continue
     const r = await cancelarPix(supabase, l)
@@ -344,7 +387,7 @@ export async function gerarPix(
   if (igual) return
 
   const customer = await clienteAsaas(supabase, insider, linhas, email)
-  const valor = falta * CONFRA.valorPorPessoa
+  const valor = valorDo(pedido)
   const cobranca = await asaas<AsaasPayment>('/payments', {
     method: 'POST',
     body: {
@@ -352,7 +395,7 @@ export async function gerarPix(
       billingType: 'PIX',
       value: valor,
       dueDate: vencimentoPix(),
-      description: `Confra Insiders 2026 · ${falta === 1 ? '1 pessoa' : `${falta} pessoas`}`,
+      description: descricao(pedido),
       externalReference: `${REFERENCIA}:${insider.id}`,
     },
   })
@@ -365,7 +408,8 @@ export async function gerarPix(
     insider_id: insider.id,
     nome: insider.nome,
     email,
-    pessoas: falta,
+    pessoas: pedido.pessoas,
+    open_pessoas: pedido.open,
     valor,
     forma: 'PIX',
     status: cobranca.data.status ?? 'PENDING',
@@ -393,13 +437,13 @@ export type DadosCartao = {
 export async function pagarCartao(
   supabase: SupabaseClient,
   insider: Insider,
-  falta: number,
+  pedido: Pedido,
   linhas: LinhaPagamento[],
   email: string,
   cartao: DadosCartao,
   ip: string
 ): Promise<void> {
-  if (falta < 1) return
+  if (pedido.pessoas + pedido.open < 1) return
   if (linhas.some(l => l.forma === 'CREDIT_CARD' && STATUS_ABERTOS.has(l.status))) {
     throw new ErroPagamento('Seu pagamento no cartão está em análise. Assim que for aprovado, a confirmação chega por e-mail.')
   }
@@ -410,7 +454,7 @@ export async function pagarCartao(
   }
 
   const customer = await clienteAsaas(supabase, insider, linhas, email)
-  const valor = falta * CONFRA.valorPorPessoa
+  const valor = valorDo(pedido)
   const ano = cartao.ano.length === 2 ? `20${cartao.ano}` : cartao.ano
   const telefone = soDigitos(insider.telefone)
   const r = await asaas<AsaasPayment>('/payments', {
@@ -420,7 +464,7 @@ export async function pagarCartao(
       billingType: 'CREDIT_CARD',
       value: valor,
       dueDate: hojeEmBrasilia(),
-      description: `Confra Insiders 2026 · ${falta === 1 ? '1 pessoa' : `${falta} pessoas`}`,
+      description: descricao(pedido),
       externalReference: `${REFERENCIA}:${insider.id}`,
       creditCard: {
         holderName: cartao.nomeNoCartao,
@@ -448,7 +492,8 @@ export async function pagarCartao(
       insider_id: insider.id,
       nome: insider.nome,
       email,
-      pessoas: falta,
+      pessoas: pedido.pessoas,
+      open_pessoas: pedido.open,
       valor,
       forma: 'CREDIT_CARD',
       status: 'RECUSADO',
@@ -465,7 +510,8 @@ export async function pagarCartao(
       insider_id: insider.id,
       nome: insider.nome,
       email,
-      pessoas: falta,
+      pessoas: pedido.pessoas,
+      open_pessoas: pedido.open,
       valor,
       forma: 'CREDIT_CARD',
       status: 'PENDING',
@@ -478,5 +524,5 @@ export async function pagarCartao(
     console.error('[confra-pagamento] cartão cobrado mas não salvo:', r.data.id, error?.message)
     return
   }
-  await aplicarStatus(supabase, { ...linha, valor: Number(linha.valor), pessoas: Number(linha.pessoas) } as LinhaPagamento, status)
+  await aplicarStatus(supabase, normalizar(linha), status)
 }

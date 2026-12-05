@@ -2,11 +2,17 @@
 
 import { useRef, useState } from 'react'
 import { motion } from 'framer-motion'
-import { ArrowDown, Check, Loader2, Lock, PartyPopper, UserPlus } from 'lucide-react'
+import { ArrowDown, Beer, Check, Loader2, Lock, PartyPopper, UserPlus } from 'lucide-react'
 import { CONFRA, limparNome, nomeCompletoValido, reais } from '@/lib/confra-insiders/config'
 import { Pagamento, type ResumoPagamento } from './Pagamento'
 
-type Confirmacao = { vai: boolean; leva_convidado: boolean; convidado_nome: string | null } | null
+type Confirmacao = {
+  vai: boolean
+  leva_convidado: boolean
+  convidado_nome: string | null
+  bebe?: boolean | null
+  open_pessoas?: number | null
+} | null
 export type Resposta = { nome: string; confirmacao: Confirmacao; pagamento: ResumoPagamento; email: string | null }
 
 const LARANJA = '#FF4800'
@@ -40,6 +46,8 @@ export function Confra() {
   const [levaConvidado, setLevaConvidado] = useState<boolean | null>(null)
   const [convidado, setConvidado] = useState('')
   const [maior18, setMaior18] = useState(false)
+  const [bebe, setBebe] = useState<boolean | null>(null)
+  const [openEscolha, setOpenEscolha] = useState<number | null>(null)
   const [salvo, setSalvo] = useState<Confirmacao>(null)
   const [pagamento, setPagamento] = useState<ResumoPagamento | null>(null)
   const [emailMascarado, setEmailMascarado] = useState<string | null>(null)
@@ -79,15 +87,22 @@ export function Confra() {
       setLevaConvidado(c.leva_convidado)
       setConvidado(c.convidado_nome ?? '')
       setMaior18(!!c.convidado_nome)
+      setBebe(c.bebe ?? null)
+      setOpenEscolha(c.bebe ? c.open_pessoas ?? 0 : null)
     }
-    setEtapa(!c ? 'form' : c.vai && d.pagamento.falta > 0 ? 'pagar' : 'feito')
+    setEtapa(!c ? 'form' : c.vai && d.pagamento.valorFalta > 0 ? 'pagar' : 'feito')
   }
 
   const nomeConvidado = limparNome(convidado)
-  const podeSalvar =
-    vai === false ||
-    (vai === true &&
-      (levaConvidado === false || (levaConvidado === true && (!nomeConvidado || (nomeCompletoValido(nomeConvidado) && maior18)))))
+  const pessoasNoForm = vai ? (levaConvidado ? 2 : 1) : 0
+  const openNoForm = vai && bebe ? Math.min(openEscolha ?? 0, pessoasNoForm) : 0
+  const convidadoOk =
+    levaConvidado === false || (levaConvidado === true && (!nomeConvidado || (nomeCompletoValido(nomeConvidado) && maior18)))
+  const bebidaOk = bebe === false || (bebe === true && openEscolha !== null)
+  const podeSalvar = vai === false || (vai === true && convidadoOk && bebidaOk)
+  const aPagar =
+    Math.max(0, pessoasNoForm - (pagamento?.pagas ?? 0)) * CONFRA.valorPorPessoa +
+    Math.max(0, openNoForm - (pagamento?.openPagas ?? 0)) * CONFRA.valorOpen
 
   async function salvar(e: React.FormEvent) {
     e.preventDefault()
@@ -95,7 +110,9 @@ export function Confra() {
       if (vai === null) return setErro('Conta pra gente se você vai.')
       if (levaConvidado === null) return setErro('Você vai levar convidado?')
       if (nomeConvidado && !nomeCompletoValido(nomeConvidado)) return setErro('Escreva nome e sobrenome do convidado.')
-      return setErro('Confirme que o convidado tem 18 anos ou mais.')
+      if (!convidadoOk) return setErro('Confirme que o convidado tem 18 anos ou mais.')
+      if (bebe === null) return setErro('Conta pra gente se você bebe bebida alcoólica.')
+      return setErro('Escolha se quer o open de cerveja.')
     }
     const d = await chamar({
       acao: 'salvar',
@@ -103,13 +120,24 @@ export function Confra() {
       leva_convidado: !!levaConvidado,
       convidado_nome: levaConvidado ? nomeConvidado : '',
       convidado_maior_18: maior18,
+      bebe,
+      open_pessoas: openNoForm,
     })
     if (!d) return
     setSalvo(d.confirmacao)
-    setEtapa(d.confirmacao?.vai && d.pagamento.falta > 0 ? 'pagar' : 'feito')
+    setEtapa(d.confirmacao?.vai && d.pagamento.valorFalta > 0 ? 'pagar' : 'feito')
   }
 
-  const pessoasNoForm = vai ? (levaConvidado ? 2 : 1) : 0
+  const opcoesOpen = levaConvidado
+    ? [
+        { v: 0, r: 'Só as caixinhas' },
+        { v: 1, r: 'Open só para mim' },
+        { v: 2, r: 'Open para nós dois' },
+      ]
+    : [
+        { v: 0, r: 'Só as caixinhas' },
+        { v: 1, r: 'Quero o open' },
+      ]
 
   return (
     <main className="min-h-[100dvh] overflow-x-hidden bg-[#0B0B0B] text-[#F7F7F7] selection:bg-[#FF4800] selection:text-black">
@@ -308,20 +336,63 @@ export function Confra() {
                 </motion.div>
               )}
 
+              {vai && levaConvidado !== null && (
+                <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mt-8">
+                  <h3 className="flex items-center gap-2 text-[20px] font-bold">
+                    <Beer className="h-5 w-5" style={{ color: LARANJA }} />
+                    {levaConvidado ? 'Vocês bebem bebida alcoólica?' : 'Você bebe bebida alcoólica?'}
+                  </h3>
+                  <Opcoes
+                    valor={bebe}
+                    onChange={v => {
+                      setBebe(v)
+                      if (!v) setOpenEscolha(null)
+                    }}
+                    sim="Sim"
+                    nao="Não"
+                  />
+                  {bebe && (
+                    <div className="mt-5 rounded-[18px] border border-[#FF4800]/40 bg-[#FF4800]/[0.07] p-5">
+                      <p className="text-[18px] font-bold">Open de cerveja</p>
+                      <p className="mt-0.5 text-[15px] font-bold tabular-nums" style={{ color: LARANJA }}>
+                        +{reais(CONFRA.valorOpen)} por pessoa
+                      </p>
+                      <p className="mt-1.5 text-[14px] leading-snug text-white/70">{CONFRA.openTexto}</p>
+                      <div className={`mt-4 grid gap-2 ${opcoesOpen.length === 3 ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-2'}`} role="radiogroup">
+                        {opcoesOpen.map(o => (
+                          <button
+                            key={o.v}
+                            type="button"
+                            role="radio"
+                            aria-checked={openEscolha === o.v}
+                            onClick={() => setOpenEscolha(o.v)}
+                            className={`min-h-12 rounded-[14px] border px-3 py-2.5 text-[15px] font-semibold transition-colors ${
+                              openEscolha === o.v ? 'border-[#FF4800] bg-[#FF4800] text-black' : 'border-white/15 bg-black/40 text-white/80'
+                            }`}
+                          >
+                            {o.r}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </motion.div>
+              )}
+
               {vai && (
                 <div className="mt-8 rounded-[16px] border border-white/10 bg-black/40 px-5 py-4">
                 <div className="flex items-center justify-between gap-4">
                   <div>
                     <p className="text-[13px] uppercase tracking-[0.12em] text-white/45">Valor</p>
                     <p className="mt-0.5 text-[14px] text-white/60">
-                      {pagamento && pagamento.pagas > 0
+                      {pagamento && pagamento.valorPago > 0
                         ? `Você já pagou ${reais(pagamento.valorPago)}`
-                        : `${reais(CONFRA.valorPorPessoa)} por pessoa · Pix ou cartão`}
+                        : openNoForm
+                          ? `${pessoasNoForm} × entrada + ${openNoForm} × open, ${reais(CONFRA.valorPorPessoa)} cada · Pix ou cartão`
+                          : `${reais(CONFRA.valorPorPessoa)} por pessoa · Pix ou cartão`}
                     </p>
                   </div>
-                  <p className="text-[24px] font-black tabular-nums">
-                    {reais(Math.max(0, pessoasNoForm - (pagamento?.pagas ?? 0)) * CONFRA.valorPorPessoa)}
-                  </p>
+                  <p className="text-[24px] font-black tabular-nums">{reais(aPagar)}</p>
                 </div>
                 <p className="mt-3 border-t border-white/10 pt-3 text-[14px] leading-snug text-white/60">{CONFRA.valorPara}</p>
                 </div>
@@ -329,7 +400,7 @@ export function Confra() {
 
               <Erro texto={erro} />
               <BotaoPrincipal carregando={carregando}>
-                {vai === false ? 'Enviar resposta' : pagamento && pagamento.pagas >= pessoasNoForm ? 'Salvar' : 'Continuar para o pagamento'}
+                {vai === false ? 'Enviar resposta' : pagamento && aPagar === 0 ? 'Salvar' : 'Continuar para o pagamento'}
               </BotaoPrincipal>
               <p className="mt-4 text-center text-[13px] text-white/40">{CONFRA.aviso}</p>
             </form>
@@ -344,7 +415,7 @@ export function Confra() {
               emailMascarado={emailMascarado}
               onAtualizar={p => {
                 setPagamento(p)
-                if (p.falta === 0) setEtapa('feito')
+                if (p.valorFalta === 0) setEtapa('feito')
               }}
               onVoltar={() => {
                 setErro('')
@@ -387,6 +458,12 @@ export function Confra() {
                     valor={salvo.leva_convidado ? salvo.convidado_nome || 'Vai levar, nome ainda não informado' : 'Sem convidado'}
                   />
                 ) : null}
+                {salvo.vai && salvo.bebe ? (
+                  <Item
+                    rotulo="Open de cerveja"
+                    valor={salvo.open_pessoas ? (salvo.open_pessoas > 1 ? 'Garantido para vocês dois' : 'Garantido para você') : 'Só as caixinhas'}
+                  />
+                ) : null}
                 {salvo.vai && pagamento ? <Item rotulo="Pagamento" valor={`${reais(pagamento.valorPago)} pago`} /> : null}
               </dl>
               {salvo.vai && CONFRA.local ? (
@@ -408,7 +485,7 @@ export function Confra() {
                 }}
                 className="mt-6 h-12 w-full rounded-[14px] border border-white/20 text-[16px] font-semibold"
               >
-                {salvo.vai ? 'Incluir ou trocar convidado' : 'Mudar minha resposta'}
+                {salvo.vai ? 'Mudar convidado ou open' : 'Mudar minha resposta'}
               </button>
               <p className="mt-4 text-center text-[13px] text-white/40">{CONFRA.aviso}</p>
             </div>
