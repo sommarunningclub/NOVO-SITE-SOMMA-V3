@@ -6,15 +6,15 @@ export const CONFRA = {
   titulo: 'Confra Insiders',
   ano: '2026',
   data: '2026-12-12',
-  dataTexto: 'Sábado, 12/12',
-  horario: 'A partir das 11h',
+  dataTexto: 'Sábado e domingo, 12 e 13/12',
+  horario: 'Começa sábado às 11h',
   local: 'Rancho Moniz · BR-060, km 23, Gama (DF)' as string | null,
   /** Busca no Google Maps (o rancho não tem endereço com número). */
   localMapa: 'https://www.google.com/maps/search/?api=1&query=Rancho+Moniz+BR-060+km+23+Gama+DF',
   localPendente: 'Local revelado em breve, só para quem confirmar',
   chamada: 'Você ralou o ano inteiro. Agora é a sua vez.',
   texto:
-    'Um sábado inteiro só para quem fez 2026 acontecer: desafios em equipe, atividades, surpresas e, em primeira mão, o que o SOMMA Club prepara para 2027. Um novo conceito de SOMMA, apresentado primeiro para os Insiders.',
+    'Um fim de semana inteiro só para quem fez 2026 acontecer, com lugar para dormir no rancho: desafios em equipe, atividades, surpresas e, em primeira mão, o que o SOMMA Club prepara para 2027. Um novo conceito de SOMMA, apresentado primeiro para os Insiders.',
   atracoes: [
     { titulo: 'SOMMA 2027 em primeira mão', texto: 'O novo conceito do SOMMA Club e as novidades do ano que vem, antes de todo mundo.' },
     { titulo: 'Desafio surpresa', texto: 'Só vamos revelar no dia. Vem preparado.' },
@@ -24,6 +24,7 @@ export const CONFRA = {
     { titulo: 'Michelob Ultra', texto: 'Para brindar o ano. Só para maiores de 18.' },
     { titulo: 'Recovery', texto: 'Banheira de gelo e botas de compressão para recuperar depois.' },
     { titulo: 'Comida boa o dia todo', texto: 'Almoço para recarregar e pizza artesanal à noite.' },
+    { titulo: 'Lugar para dormir', texto: 'Tem onde passar a noite no rancho. Sábado vira domingo com a turma toda.' },
   ],
   aviso: 'Evento para maiores de 18 anos. Beba com moderação.',
   /** Valor por pessoa (Insider e convidado), cobrado no Asaas. A conta é sempre do servidor. */

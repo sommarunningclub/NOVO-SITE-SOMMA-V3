@@ -240,7 +240,7 @@ export function Lista() {
       <div className="mx-auto max-w-5xl">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-[12px] font-semibold uppercase tracking-[0.2em] text-[#ff4d00]">Confra Insiders · 12/12</p>
+            <p className="text-[12px] font-semibold uppercase tracking-[0.2em] text-[#ff4d00]">Confra Insiders · 12 e 13/12</p>
             <h1 className="mt-1 text-3xl font-extrabold">Painel da confra</h1>
             <p className="mt-1 text-[13px] text-white/50">
               Presença e pagamento (R$ 35 por pessoa). Atualiza sozinho a cada 30 segundos.

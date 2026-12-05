@@ -196,7 +196,7 @@ export function Confra() {
           >
             Confirmar presença <ArrowDown className="h-5 w-5" />
           </button>
-          <span className="hidden text-right font-black leading-none tracking-[-0.05em] text-white/10 sm:block sm:text-[120px]">12.12</span>
+          <span className="hidden text-right font-black leading-none tracking-[-0.05em] text-white/10 sm:block sm:text-[120px]">12·13</span>
         </div>
       </section>
 
@@ -204,7 +204,7 @@ export function Confra() {
       <section className="px-6 py-20 sm:px-10">
         <div className="mx-auto max-w-5xl">
           <p className="text-[13px] font-bold uppercase tracking-[0.3em]" style={{ color: LARANJA }}>O que te espera</p>
-          <h2 className="mt-3 text-[40px] font-black leading-none tracking-[-0.04em] sm:text-[56px]">Um sábado inteiro de SOMMA.</h2>
+          <h2 className="mt-3 text-[40px] font-black leading-none tracking-[-0.04em] sm:text-[56px]">Um fim de semana inteiro de SOMMA.</h2>
           <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {CONFRA.atracoes.map((a, i) => (
               <motion.div
@@ -238,10 +238,10 @@ export function Confra() {
       <section className="px-6 pb-20 sm:px-10">
         <div className="mx-auto max-w-5xl">
           <p className="text-[13px] font-bold uppercase tracking-[0.3em]" style={{ color: LARANJA }}>O espaço</p>
-          <h2 className="mt-3 text-[40px] font-black leading-none tracking-[-0.04em] sm:text-[56px]">Um sábado com vista.</h2>
+          <h2 className="mt-3 text-[40px] font-black leading-none tracking-[-0.04em] sm:text-[56px]">Um fim de semana com vista.</h2>
           <p className="mt-4 max-w-xl text-[17px] leading-snug text-white/65">
-            Piscina de frente para o vale, pergolado com redário e uma área coberta com mesas para a turma toda. O endereço chega
-            para quem confirmar.
+            Piscina de frente para o vale, pergolado com redário, uma área coberta com mesas para a turma toda e lugar para dormir.
+            O endereço chega para quem confirmar.
           </p>
           <div className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-3">
             {ESPACO.map((f, i) => (
