@@ -15,14 +15,19 @@ import { CONFRA, reais } from "@/lib/confra-insiders/config";
 /** Espelho do ResumoPagamento do servidor (lib/confra-insiders/pagamento.ts). */
 export type ResumoPagamento = {
   valorPorPessoa: number;
+  valorOpen: number;
   pessoas: number;
   pagas: number;
   falta: number;
+  open: number;
+  openPagas: number;
+  faltaOpen: number;
   valorFalta: number;
   valorPago: number;
   pix: {
     valor: number;
     pessoas: number;
+    open: number;
     payload: string;
     imagem: string;
   } | null;
@@ -176,7 +181,17 @@ export function Pagamento({
     }
   }
 
-  const jaPagou = pagamento.pagas > 0;
+  const jaPagou = pagamento.valorPago > 0;
+  const itens = [
+    pagamento.falta
+      ? `${pagamento.falta} × entrada ${reais(pagamento.valorPorPessoa)}`
+      : "",
+    pagamento.faltaOpen
+      ? `${pagamento.faltaOpen} × open ${reais(pagamento.valorOpen)}`
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" + ");
 
   return (
     <div>
@@ -187,7 +202,7 @@ export function Pagamento({
         Último passo
       </p>
       <h2 className="mt-3 text-[32px] font-black leading-none tracking-[-0.04em]">
-        {jaPagou ? "Falta o convidado." : `Falta só o pagamento, ${nome}.`}
+        {jaPagou ? "Falta pouco." : `Falta só o pagamento, ${nome}.`}
       </h2>
 
       <dl className="mt-6 divide-y divide-white/10 rounded-[18px] border border-white/10">
@@ -199,6 +214,16 @@ export function Pagamento({
             {convidado ? `Você + ${convidado}` : "Só você"}
           </dd>
         </div>
+        {pagamento.open > 0 ? (
+          <div className="flex items-start justify-between gap-4 px-5 py-4">
+            <dt className="text-[13px] uppercase tracking-[0.12em] text-white/45">
+              Open de cerveja
+            </dt>
+            <dd className="text-right text-[15px] font-semibold">
+              {pagamento.open > 1 ? "Para vocês dois" : "Para você"}
+            </dd>
+          </div>
+        ) : null}
         {jaPagou ? (
           <div className="flex items-start justify-between gap-4 px-5 py-4">
             <dt className="text-[13px] uppercase tracking-[0.12em] text-white/45">
@@ -213,7 +238,7 @@ export function Pagamento({
           <dt className="text-[13px] uppercase tracking-[0.12em] text-white/45">
             A pagar
             <span className="mt-0.5 block normal-case tracking-normal text-white/40">
-              {pagamento.falta} × {reais(pagamento.valorPorPessoa)}
+              {itens}
             </span>
           </dt>
           <dd className="text-[28px] font-black tabular-nums">

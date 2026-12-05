@@ -11,6 +11,9 @@ type Linha = {
   convidado: string | null
   pessoas: number
   pessoasPagas: number
+  bebe: boolean | null
+  open: number
+  openPagas: number
   valorPago: number
   valorFalta: number
   formas: ('PIX' | 'CREDIT_CARD')[]
@@ -29,6 +32,8 @@ type Dados = {
     confirmados: number
     pessoasConfirmadas: number
     pessoasPagas: number
+    openConfirmados: number
+    openPagos: number
     arrecadado: number
     aReceber: number
     pagos: number
@@ -43,7 +48,7 @@ const CHAVE = 'confra-lista-codigo'
 
 const SITUACOES: Record<Situacao, { rotulo: string; cor: string }> = {
   pago: { rotulo: 'Pago', cor: 'bg-[#30D158]/15 text-[#30D158] border-[#30D158]/30' },
-  pago_parcial: { rotulo: 'Falta o convidado', cor: 'bg-[#FFD60A]/15 text-[#FFD60A] border-[#FFD60A]/30' },
+  pago_parcial: { rotulo: 'Pagou parte', cor: 'bg-[#FFD60A]/15 text-[#FFD60A] border-[#FFD60A]/30' },
   pix_aberto: { rotulo: 'Gerou Pix, não pagou', cor: 'bg-[#FF9F0A]/15 text-[#FF9F0A] border-[#FF9F0A]/30' },
   recusado: { rotulo: 'Cartão recusado', cor: 'bg-[#FF453A]/15 text-[#FF8A80] border-[#FF453A]/30' },
   sem_pagamento: { rotulo: 'Confirmou, não pagou', cor: 'bg-[#FF453A]/15 text-[#FF8A80] border-[#FF453A]/30' },
@@ -164,13 +169,16 @@ export function Lista() {
 
   function exportar() {
     const linhas = [
-      ['Insider', 'Situação', 'Convidado', 'Pessoas', 'Pessoas pagas', 'Valor pago', 'Falta pagar', 'Forma', 'Pago em', 'Pix gerado em', 'Cartões recusados', 'E-mail enviado', 'Respondeu em'],
+      ['Insider', 'Situação', 'Convidado', 'Pessoas', 'Pessoas pagas', 'Bebe', 'Open de cerveja', 'Open pago', 'Valor pago', 'Falta pagar', 'Forma', 'Pago em', 'Pix gerado em', 'Cartões recusados', 'E-mail enviado', 'Respondeu em'],
       ...dados!.linhas.map(l => [
         l.nome,
         SITUACOES[l.situacao].rotulo,
         l.convidado ?? '',
         String(l.pessoas),
         String(l.pessoasPagas),
+        l.bebe === null ? '' : l.bebe ? 'Sim' : 'Não',
+        l.open ? String(l.open) : '',
+        l.openPagas ? String(l.openPagas) : '',
         l.valorPago ? reais(l.valorPago) : '',
         l.valorFalta ? reais(l.valorFalta) : '',
         forma(l.formas),
@@ -228,6 +236,7 @@ export function Lista() {
           <Numero valor={t.pixAberto} rotulo="Gerou Pix, não pagou" />
           <Numero valor={t.semPagamento} rotulo="Confirmou, não pagou" />
           <Numero valor={`${t.semResposta} · ${t.naoVao}`} rotulo="Sem resposta · não vão" />
+          <Numero valor={`${t.openPagos}/${t.openConfirmados}`} rotulo="Opens de cerveja pagos / pedidos" />
         </div>
 
         <div className="mt-8 flex flex-wrap items-center gap-2">
@@ -260,7 +269,10 @@ export function Lista() {
               <div className="min-w-0">
                 <p className="font-semibold">{l.nome}</p>
                 {l.vai && (
-                  <p className="text-[13px] text-white/60">{l.convidado ? `+ ${l.convidado}` : 'Sem convidado'}</p>
+                  <p className="text-[13px] text-white/60">
+                    {l.convidado ? `+ ${l.convidado}` : 'Sem convidado'}
+                    {l.open ? ` · Open de cerveja (${l.open})` : l.bebe === false ? ' · Não bebe' : ''}
+                  </p>
                 )}
                 <p className="mt-1 text-[12px] text-white/40">
                   {[

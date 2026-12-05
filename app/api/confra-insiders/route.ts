@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getServiceSupabase } from '@/lib/supabase'
 import { clientIp, rateLimit } from '@/lib/rate-limit'
-import { limparNome, nomeCompletoValido, pessoasDaConfirmacao, primeiroNome } from '@/lib/confra-insiders/config'
+import { limparNome, nomeCompletoValido, openDaConfirmacao, pessoasDaConfirmacao, primeiroNome } from '@/lib/confra-insiders/config'
 import {
   ajustarPixAberto,
   carregarPagamentos,
@@ -24,7 +24,7 @@ export const maxDuration = 30
  * Confra Insiders 2026.
  *
  * POST { acao: 'acessar', cpf }  → primeiro nome do Insider, confirmação e pagamento.
- * POST { acao: 'salvar', cpf, vai, leva_convidado, convidado_nome, convidado_maior_18 }
+ * POST { acao: 'salvar', cpf, vai, leva_convidado, convidado_nome, convidado_maior_18, bebe, open_pessoas }
  * POST { acao: 'status', cpf }   → confere o pagamento no Asaas (a página chama com o Pix aberto).
  * POST { acao: 'pix', cpf, email? }
  * POST { acao: 'cartao', cpf, email?, cartao: {...} }
@@ -94,6 +94,8 @@ export async function POST(req: NextRequest) {
     const convidado = levaConvidado ? limparNome(body.convidado_nome) : ''
     if (convidado && !nomeCompletoValido(convidado)) return erro('Escreva nome e sobrenome do convidado.', 400)
     if (convidado && body.convidado_maior_18 !== true) return erro('Confirme que o convidado tem 18 anos ou mais.', 400)
+    const bebe = vai && typeof body.bebe === 'boolean' ? body.bebe : null
+    const openPessoas = bebe ? Math.max(0, Math.min(Number(body.open_pessoas) || 0, levaConvidado ? 2 : 1)) : 0
 
     const { error: erroSalvar } = await supabase.from('confra_insiders_2026').upsert(
       {
@@ -103,6 +105,8 @@ export async function POST(req: NextRequest) {
         leva_convidado: levaConvidado,
         convidado_nome: convidado || null,
         convidado_maior_18: !!convidado,
+        bebe,
+        open_pessoas: openPessoas,
         atualizado_em: new Date().toISOString(),
       },
       { onConflict: 'insider_id' }
@@ -115,10 +119,11 @@ export async function POST(req: NextRequest) {
 
   const { data: confirmacao } = await supabase
     .from('confra_insiders_2026')
-    .select('vai, leva_convidado, convidado_nome, atualizado_em')
+    .select('vai, leva_convidado, convidado_nome, bebe, open_pessoas, atualizado_em')
     .eq('insider_id', insider.id)
     .maybeSingle()
   const pessoas = pessoasDaConfirmacao(confirmacao)
+  const open = openDaConfirmacao(confirmacao)
 
   let linhas: LinhaPagamento[] = []
   let pagamentosOk = true
@@ -129,44 +134,45 @@ export async function POST(req: NextRequest) {
     pagamentosOk = false
     console.error('[confra-insiders] erro ao carregar pagamentos:', e)
   }
-  let resumo = resumir(pessoas, linhas)
+  let resumo = resumir(pessoas, open, linhas)
 
   if (acao === 'salvar') {
-    await ajustarPixAberto(supabase, linhas, resumo.falta)
+    await ajustarPixAberto(supabase, linhas, { pessoas: resumo.falta, open: resumo.faltaOpen })
     linhas = await recarregar(supabase, insider.id, linhas)
-    resumo = resumir(pessoas, linhas)
+    resumo = resumir(pessoas, open, linhas)
   }
 
   if (acao === 'pix' || acao === 'cartao') {
     if (!confirmacao?.vai) return erro('Confirme sua presença antes de pagar.', 400)
     // Sem a tabela de pagamentos não cobra: a cobrança nasceria no Asaas sem registro aqui.
     if (!pagamentosOk) return erro('O pagamento está indisponível agora. Tente de novo em alguns minutos.', 503)
-    if (resumo.falta < 1) return responder()
+    if (resumo.valorFalta <= 0) return responder()
+    const pedido = { pessoas: resumo.falta, open: resumo.faltaOpen }
 
     const emailInformado = typeof body.email === 'string' ? body.email.trim().toLowerCase().slice(0, 120) : ''
     const email = emailCadastro ?? (EMAIL_OK.test(emailInformado) ? emailInformado : null)
 
     try {
       if (acao === 'pix') {
-        await gerarPix(supabase, insider, resumo.falta, linhas, email)
+        await gerarPix(supabase, insider, pedido, linhas, email)
       } else {
         if (!email) return erro('Informe um e-mail para receber o comprovante.', 400)
         const porInsider = await rateLimit(`confra-insiders:cartao-insider:${insider.id}`, 6, 3600)
         if (!porInsider.ok) return erro('Muitas tentativas com cartão. Tente o Pix ou espere um pouco.', 429)
         const cartao = lerCartao(body.cartao, cpf)
         if (typeof cartao === 'string') return erro(cartao, 400)
-        await pagarCartao(supabase, insider, resumo.falta, linhas, email, cartao, ip)
+        await pagarCartao(supabase, insider, pedido, linhas, email, cartao, ip)
       }
     } catch (e) {
       if (e instanceof ErroPagamento) {
         linhas = await recarregar(supabase, insider.id, linhas)
-        return NextResponse.json({ error: e.message, ...corpo(resumir(pessoas, linhas)) }, { status: 402 })
+        return NextResponse.json({ error: e.message, ...corpo(resumir(pessoas, open, linhas)) }, { status: 402 })
       }
       console.error('[confra-insiders] erro no pagamento:', e)
       return erro('Não deu para processar o pagamento agora. Tente de novo.', 500)
     }
     linhas = await recarregar(supabase, insider.id, linhas)
-    resumo = resumir(pessoas, linhas)
+    resumo = resumir(pessoas, open, linhas)
   }
 
   return responder()

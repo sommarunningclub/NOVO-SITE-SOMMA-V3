@@ -12,23 +12,37 @@ export const CONFRA = {
   /** Busca no Google Maps (o rancho não tem endereço com número). */
   localMapa: 'https://www.google.com/maps/search/?api=1&query=Rancho+Moniz+BR-060+km+23+Gama+DF',
   localPendente: 'Local revelado em breve, só para quem confirmar',
-  chamada: 'O fim de ano é dos Insiders.',
+  chamada: 'Você ralou o ano inteiro. Agora é a sua vez.',
   texto:
-    'Uma tarde para fechar 2026 com quem fez o SOMMA acontecer. Tem desafio surpresa, dinâmica de corrida pelas redondezas e muita coisa boa no pós.',
+    'Um sábado inteiro só para quem fez 2026 acontecer: desafios em equipe, atividades, surpresas e, em primeira mão, o que o SOMMA Club prepara para 2027. Um novo conceito de SOMMA, apresentado primeiro para os Insiders.',
   atracoes: [
+    { titulo: 'SOMMA 2027 em primeira mão', texto: 'O novo conceito do SOMMA Club e as novidades do ano que vem, antes de todo mundo.' },
     { titulo: 'Desafio surpresa', texto: 'Só vamos revelar no dia. Vem preparado.' },
     { titulo: 'Corrida pelas redondezas', texto: 'Uma dinâmica de corrida em volta do espaço, em equipe.' },
     { titulo: 'Esteiras Evolve', texto: 'Esteiras da Evolve para os desafios.' },
     { titulo: 'Red Bull', texto: 'Red Bull Zero e tradicional durante o desafio, e a edição especial de Carnaval no pós.' },
     { titulo: 'Michelob Ultra', texto: 'Para brindar o ano. Só para maiores de 18.' },
     { titulo: 'Recovery', texto: 'Banheira de gelo e botas de compressão para recuperar depois.' },
+    { titulo: 'Comida boa o dia todo', texto: 'Almoço para recarregar e pizza artesanal à noite.' },
   ],
   aviso: 'Evento para maiores de 18 anos. Beba com moderação.',
   /** Valor por pessoa (Insider e convidado), cobrado no Asaas. A conta é sempre do servidor. */
   valorPorPessoa: 35,
   /** Para que serve o valor (pedido do Alex em 05/12). */
   valorPara: 'O valor ajuda na alimentação do dia: almoço e pizza artesanal à noite.',
+  /** Open de cerveja opcional, por pessoa, para quem bebe. */
+  valorOpen: 35,
+  openTexto:
+    'Além das caixinhas de Michelob que sobraram, o open garante que a cerveja não acabe até o fim do dia.',
 } as const
+
+/** Quantos opens de cerveja a confirmação pede (nunca mais que as pessoas). */
+export function openDaConfirmacao(
+  c: { vai: boolean; leva_convidado: boolean; bebe?: boolean | null; open_pessoas?: number | null } | null | undefined
+): number {
+  if (!c || !c.vai || !c.bebe) return 0
+  return Math.max(0, Math.min(Number(c.open_pessoas ?? 0), pessoasDaConfirmacao(c)))
+}
 
 /** Quantas pessoas a confirmação leva: 0 se não vai, 1 sozinho, 2 com convidado. */
 export function pessoasDaConfirmacao(c: { vai: boolean; leva_convidado: boolean } | null | undefined): number {
