@@ -1,6 +1,6 @@
 /**
  * Confra Insiders 2026: a confraternização de fim de ano dos Insiders do SOMMA.
- * Sem travessão na copy. Local ainda não divulgado: entra aqui quando o Alex passar.
+ * Sem travessão na copy. O local aparece só depois da confirmação (tela de confirmado e e-mail).
  */
 export const CONFRA = {
   titulo: 'Confra Insiders',
@@ -8,7 +8,9 @@ export const CONFRA = {
   data: '2026-12-12',
   dataTexto: 'Sábado, 12/12',
   horario: 'A partir das 11h',
-  local: null as string | null,
+  local: 'Rancho Moniz · BR-060, km 23, Gama (DF)' as string | null,
+  /** Busca no Google Maps (o rancho não tem endereço com número). */
+  localMapa: 'https://www.google.com/maps/search/?api=1&query=Rancho+Moniz+BR-060+km+23+Gama+DF',
   localPendente: 'Local revelado em breve, só para quem confirmar',
   chamada: 'O fim de ano é dos Insiders.',
   texto:
@@ -22,7 +24,24 @@ export const CONFRA = {
     { titulo: 'Recovery', texto: 'Banheira de gelo e botas de compressão para recuperar depois.' },
   ],
   aviso: 'Evento para maiores de 18 anos. Beba com moderação.',
+  /** Valor por pessoa (Insider e convidado), cobrado no Asaas. A conta é sempre do servidor. */
+  valorPorPessoa: 35,
 } as const
+
+/** Quantas pessoas a confirmação leva: 0 se não vai, 1 sozinho, 2 com convidado. */
+export function pessoasDaConfirmacao(c: { vai: boolean; leva_convidado: boolean } | null | undefined): number {
+  if (!c || !c.vai) return 0
+  return c.leva_convidado ? 2 : 1
+}
+
+export function reais(valor: number): string {
+  return valor.toLocaleString('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+    minimumFractionDigits: valor % 1 ? 2 : 0,
+    maximumFractionDigits: 2,
+  })
+}
 
 export function primeiroNome(nome: string | null | undefined): string {
   const p = (nome || '').trim().split(/\s+/)[0] || ''

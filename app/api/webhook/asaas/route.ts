@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { getServiceSupabase } from "@/lib/supabase";
 import { translateStatus, PAYMENT_EVENTS, RECEBIDAS } from "@/lib/asaas/status";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { aplicarWebhook, REFERENCIA as REFERENCIA_CONFRA } from "@/lib/confra-insiders/pagamento";
 
 // Espelho FIEL de somma-site-assessoria-esportiva/app/api/webhook/asaas/route.ts.
 // CRÍTICO: o Asaas pausa a fila se receber 4xx/5xx — sempre retornar 200 (exceto 401),
@@ -19,6 +20,7 @@ type AsaasPayment = {
   status?: string;
   billingType?: string;
   description?: string;
+  externalReference?: string | null;
   deleted?: boolean;
 };
 
@@ -114,6 +116,14 @@ export async function POST(request: NextRequest) {
   if (!PAYMENT_EVENTS.has(eventType) || !payment) {
     await markProcessed(supabase, eventId, "skipped");
     return NextResponse.json({ ok: true, skipped: true });
+  }
+
+  // Confra Insiders 2026: cobrança avulsa, fora da conta de mensalidades.
+  // Atualiza a tabela da confra e não entra em `payments` nem nos totais do aluno.
+  if (payment.externalReference?.startsWith(`${REFERENCIA_CONFRA}:`)) {
+    await aplicarWebhook(supabase, eventType, payment);
+    await markProcessed(supabase, eventId, "processed");
+    return NextResponse.json({ ok: true, confra: true });
   }
 
   try {
