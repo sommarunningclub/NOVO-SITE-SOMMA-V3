@@ -22,6 +22,13 @@ const MARCAS = [
   { nome: 'Michelob Ultra', src: '/michelob/michelob-ultra-branco.png', classe: 'h-6' },
 ]
 
+const ESPACO = [
+  { src: '/confra-insiders-2026/espaco/piscina.webp', alt: 'Piscina com mesas de madeira e vista para o vale', foco: '50% 60%' },
+  { src: '/confra-insiders-2026/espaco/area-coberta.webp', alt: 'Área coberta com mesas, de frente para a piscina', foco: '50% 60%' },
+  { src: '/confra-insiders-2026/espaco/pergolado.webp', alt: 'Pergolado com sofás e varal de luzes', foco: '50% 70%' },
+  { src: '/confra-insiders-2026/espaco/redario.webp', alt: 'Redário sobre o vale, debaixo do pergolado', foco: '50% 65%' },
+]
+
 export function Confra() {
   const formRef = useRef<HTMLDivElement>(null)
   const [cpf, setCpf] = useState('')
@@ -194,6 +201,35 @@ export function Confra() {
             {MARCAS.map(m => (
               // eslint-disable-next-line @next/next/no-img-element
               <img key={m.nome} src={m.src} alt={m.nome} className={`${m.classe} w-auto object-contain`} />
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* O espaço */}
+      <section className="px-6 pb-20 sm:px-10">
+        <div className="mx-auto max-w-5xl">
+          <p className="text-[13px] font-bold uppercase tracking-[0.3em]" style={{ color: LARANJA }}>O espaço</p>
+          <h2 className="mt-3 text-[40px] font-black leading-none tracking-[-0.04em] sm:text-[56px]">Um sábado com vista.</h2>
+          <p className="mt-4 max-w-xl text-[17px] leading-snug text-white/65">
+            Piscina de frente para o vale, pergolado com redário e uma área coberta com mesas para a turma toda. O endereço chega
+            para quem confirmar.
+          </p>
+          <div className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {ESPACO.map((f, i) => (
+              <motion.figure
+                key={f.src}
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, margin: '-60px' }}
+                transition={{ delay: i * 0.06 }}
+                className={`overflow-hidden rounded-[22px] border border-white/10 bg-white/[0.04] ${
+                  i === 0 ? 'col-span-2 aspect-[16/8] sm:col-span-3 sm:aspect-[16/6]' : i === 3 ? 'col-span-2 aspect-[4/3] sm:col-span-1 sm:aspect-[3/4]' : 'aspect-[3/4]'
+                }`}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={f.src} alt={f.alt} loading="lazy" decoding="async" className="h-full w-full object-cover" style={{ objectPosition: f.foco }} />
+              </motion.figure>
             ))}
           </div>
         </div>
