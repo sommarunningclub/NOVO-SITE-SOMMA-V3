@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getServiceSupabase } from '@/lib/supabase'
+import { isValidCPF } from '@/lib/cpf'
 import { clientIp, rateLimit } from '@/lib/rate-limit'
 import { limparNome, nomeCompletoValido, openDaConfirmacao, pessoasDaConfirmacao, primeiroNome } from '@/lib/confra-insiders/config'
 import {
@@ -36,6 +37,7 @@ export const maxDuration = 30
 
 const LIMITES: Record<string, [number, number]> = {
   acessar: [30, 600],
+  cadastrar: [10, 600],
   salvar: [30, 600],
   status: [240, 600],
   pix: [12, 600],
@@ -82,10 +84,44 @@ export async function POST(req: NextRequest) {
     return erro('Erro ao consultar. Tente de novo.', 500)
   }
   const achado = insiders?.find(i => i.cpf && soDigitos(i.cpf) === cpf && i.ativo !== false)
-  if (!achado) {
-    return erro('Não achamos esse CPF na lista de Insiders. Se você é Insider, fala com a gente.', 404)
+
+  // Quem não é Insider entra como convidado de fora (externo): CPF + nome + e-mail.
+  let externo = false
+  let participante = achado as Insider | undefined
+  if (!participante) {
+    const { data: ext } = await supabase
+      .from('confra_insiders_2026_externos')
+      .select('id, nome, cpf, email')
+      .eq('cpf', cpf)
+      .maybeSingle()
+    if (!ext && acao === 'cadastrar') {
+      if (!isValidCPF(cpf)) return erro('Esse CPF não é válido. Confira os números.', 400)
+      const nome = limparNome(body.nome)
+      if (!nomeCompletoValido(nome)) return erro('Escreva seu nome e sobrenome.', 400)
+      const email = String(body.email ?? '').trim().toLowerCase().slice(0, 120)
+      if (!EMAIL_OK.test(email)) return erro('Confira o e-mail.', 400)
+      const { data: novo, error: erroNovo } = await supabase
+        .from('confra_insiders_2026_externos')
+        .insert({ cpf, nome, email })
+        .select('id, nome, cpf, email')
+        .single()
+      if (erroNovo || !novo) {
+        console.error('[confra-insiders] erro ao cadastrar externo:', erroNovo?.message)
+        return erro('Não deu para salvar agora. Tente de novo.', 500)
+      }
+      participante = { ...novo, telefone: null, cep: null, numero: null }
+    } else if (ext) {
+      participante = { ...ext, telefone: null, cep: null, numero: null }
+    }
+    if (!participante) {
+      return NextResponse.json(
+        { error: 'Não achamos esse CPF entre os Insiders. Sem problema: preencha seu nome e e-mail para confirmar.', cadastro: true },
+        { status: 404 }
+      )
+    }
+    externo = true
   }
-  const insider = achado as Insider
+  const insider = participante
   const emailCadastro = insider.email && EMAIL_OK.test(insider.email.trim()) ? insider.email.trim() : null
 
   if (acao === 'salvar') {
@@ -94,6 +130,12 @@ export async function POST(req: NextRequest) {
     const convidado = levaConvidado ? limparNome(body.convidado_nome) : ''
     if (convidado && !nomeCompletoValido(convidado)) return erro('Escreva nome e sobrenome do convidado.', 400)
     if (convidado && body.convidado_maior_18 !== true) return erro('Confirme que o convidado tem 18 anos ou mais.', 400)
+    const convidadoCpf = levaConvidado ? soDigitos(body.convidado_cpf) : ''
+    if (convidadoCpf && !isValidCPF(convidadoCpf)) return erro('Confira o CPF do convidado.', 400)
+    if (convidadoCpf && convidadoCpf === cpf) return erro('O CPF do convidado precisa ser outro.', 400)
+    if (externo && levaConvidado && (!convidado || !convidadoCpf)) {
+      return erro('Informe nome e CPF do convidado.', 400)
+    }
     const bebe = vai && typeof body.bebe === 'boolean' ? body.bebe : null
     const openPessoas = bebe ? Math.max(0, Math.min(Number(body.open_pessoas) || 0, levaConvidado ? 2 : 1)) : 0
 
@@ -105,6 +147,8 @@ export async function POST(req: NextRequest) {
         leva_convidado: levaConvidado,
         convidado_nome: convidado || null,
         convidado_maior_18: !!convidado,
+        convidado_cpf: convidadoCpf || null,
+        externo,
         bebe,
         open_pessoas: openPessoas,
         atualizado_em: new Date().toISOString(),
@@ -119,7 +163,7 @@ export async function POST(req: NextRequest) {
 
   const { data: confirmacao } = await supabase
     .from('confra_insiders_2026')
-    .select('vai, leva_convidado, convidado_nome, bebe, open_pessoas, atualizado_em')
+    .select('vai, leva_convidado, convidado_nome, convidado_cpf, bebe, open_pessoas, atualizado_em')
     .eq('insider_id', insider.id)
     .maybeSingle()
   const pessoas = pessoasDaConfirmacao(confirmacao)
@@ -183,6 +227,7 @@ export async function POST(req: NextRequest) {
       confirmacao: confirmacao ?? null,
       pagamento: r,
       email: mascararEmail(emailCadastro),
+      externo,
     }
   }
   function responder() {

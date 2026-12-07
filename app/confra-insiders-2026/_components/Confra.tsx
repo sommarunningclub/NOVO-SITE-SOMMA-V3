@@ -10,10 +10,11 @@ type Confirmacao = {
   vai: boolean
   leva_convidado: boolean
   convidado_nome: string | null
+  convidado_cpf?: string | null
   bebe?: boolean | null
   open_pessoas?: number | null
 } | null
-export type Resposta = { nome: string; confirmacao: Confirmacao; pagamento: ResumoPagamento; email: string | null }
+export type Resposta = { nome: string; confirmacao: Confirmacao; pagamento: ResumoPagamento; email: string | null; externo?: boolean }
 
 const LARANJA = '#FF4800'
 
@@ -46,6 +47,11 @@ export function Confra() {
   const [levaConvidado, setLevaConvidado] = useState<boolean | null>(null)
   const [convidado, setConvidado] = useState('')
   const [maior18, setMaior18] = useState(false)
+  const [convidadoCpf, setConvidadoCpf] = useState('')
+  const [externo, setExterno] = useState(false)
+  const [cadastro, setCadastro] = useState(false)
+  const [nomeCadastro, setNomeCadastro] = useState('')
+  const [emailCadastro, setEmailCadastro] = useState('')
   const [bebe, setBebe] = useState<boolean | null>(null)
   const [openEscolha, setOpenEscolha] = useState<number | null>(null)
   const [salvo, setSalvo] = useState<Confirmacao>(null)
@@ -63,8 +69,10 @@ export function Confra() {
       })
       const d = await r.json()
       if (d?.pagamento) setPagamento(d.pagamento)
+      if (d?.cadastro) setCadastro(true)
       if (!r.ok) throw new Error(d.error || 'Algo deu errado. Tente de novo.')
       setEmailMascarado(d.email ?? null)
+      setExterno(!!d.externo)
       return d as Resposta
     } catch (e) {
       setErro(e instanceof Error ? e.message : 'Algo deu errado. Tente de novo.')
@@ -77,7 +85,9 @@ export function Confra() {
   async function acessar(e: React.FormEvent) {
     e.preventDefault()
     if (cpf.replace(/\D/g, '').length !== 11) return setErro('Confira o CPF.')
-    const d = await chamar({ acao: 'acessar' })
+    const d = await chamar(
+      cadastro ? { acao: 'cadastrar', nome: nomeCadastro, email: emailCadastro } : { acao: 'acessar' }
+    )
     if (!d) return
     setNome(d.nome)
     const c = d.confirmacao
@@ -86,6 +96,7 @@ export function Confra() {
       setVai(c.vai)
       setLevaConvidado(c.leva_convidado)
       setConvidado(c.convidado_nome ?? '')
+      setConvidadoCpf(c.convidado_cpf ?? '')
       setMaior18(!!c.convidado_nome)
       setBebe(c.bebe ?? null)
       setOpenEscolha(c.bebe ? c.open_pessoas ?? 0 : null)
@@ -97,7 +108,11 @@ export function Confra() {
   const pessoasNoForm = vai ? (levaConvidado ? 2 : 1) : 0
   const openNoForm = vai && bebe ? Math.min(openEscolha ?? 0, pessoasNoForm) : 0
   const convidadoOk =
-    levaConvidado === false || (levaConvidado === true && (!nomeConvidado || (nomeCompletoValido(nomeConvidado) && maior18)))
+    levaConvidado === false ||
+    (levaConvidado === true &&
+      (externo
+        ? nomeCompletoValido(nomeConvidado) && convidadoCpf.length === 11 && maior18
+        : !nomeConvidado || (nomeCompletoValido(nomeConvidado) && maior18)))
   const bebidaOk = bebe === false || (bebe === true && openEscolha !== null)
   const podeSalvar = vai === false || (vai === true && convidadoOk && bebidaOk)
   const aPagar =
@@ -110,6 +125,8 @@ export function Confra() {
       if (vai === null) return setErro('Conta pra gente se você vai.')
       if (levaConvidado === null) return setErro('Você vai levar convidado?')
       if (nomeConvidado && !nomeCompletoValido(nomeConvidado)) return setErro('Escreva nome e sobrenome do convidado.')
+      if (externo && levaConvidado && (!nomeCompletoValido(nomeConvidado) || convidadoCpf.length !== 11))
+        return setErro('Informe nome e CPF do convidado.')
       if (!convidadoOk) return setErro('Confirme que o convidado tem 18 anos ou mais.')
       if (bebe === null) return setErro('Conta pra gente se você bebe bebida alcoólica.')
       return setErro('Escolha se quer o open de cerveja.')
@@ -120,6 +137,7 @@ export function Confra() {
       leva_convidado: !!levaConvidado,
       convidado_nome: levaConvidado ? nomeConvidado : '',
       convidado_maior_18: maior18,
+      convidado_cpf: levaConvidado ? convidadoCpf : '',
       bebe,
       open_pessoas: openNoForm,
     })
@@ -271,17 +289,44 @@ export function Confra() {
               <p className="text-[13px] font-bold uppercase tracking-[0.3em]" style={{ color: LARANJA }}>Sua vaga</p>
               <h2 className="mt-3 text-[32px] font-black leading-none tracking-[-0.04em]">Confirme com o seu CPF.</h2>
               <p className="mt-3 text-[15px] text-white/60">
-                O mesmo CPF do seu cadastro de Insider. Já confirmou? Entre de novo para ver, incluir ou trocar o convidado.
+                Insider usa o CPF do cadastro. Não é Insider? Pode confirmar também: é só informar seu nome. Já confirmou? Entre de novo
+                para ver ou mudar.
               </p>
               <input
                 inputMode="numeric"
                 autoComplete="off"
                 value={formatarCpf(cpf)}
-                onChange={e => setCpf(e.target.value.replace(/\D/g, '').slice(0, 11))}
+                onChange={e => {
+                  setCpf(e.target.value.replace(/\D/g, '').slice(0, 11))
+                  setCadastro(false)
+                }}
                 placeholder="000.000.000-00"
                 aria-label="CPF"
                 className="mt-6 h-14 w-full rounded-[16px] border border-white/15 bg-black px-5 text-[20px] tabular-nums tracking-[0.04em] outline-none focus:border-[#FF4800]"
               />
+              {cadastro && (
+                <div className="mt-4 space-y-3">
+                  <input
+                    value={nomeCadastro}
+                    onChange={e => setNomeCadastro(e.target.value.slice(0, 80))}
+                    placeholder="Seu nome e sobrenome"
+                    autoComplete="name"
+                    autoCapitalize="words"
+                    aria-label="Nome e sobrenome"
+                    className="h-14 w-full rounded-[16px] border border-white/15 bg-black px-5 text-[17px] outline-none focus:border-[#FF4800]"
+                  />
+                  <input
+                    type="email"
+                    inputMode="email"
+                    value={emailCadastro}
+                    onChange={e => setEmailCadastro(e.target.value.slice(0, 120))}
+                    placeholder="Seu e-mail (para o comprovante)"
+                    autoComplete="email"
+                    aria-label="E-mail"
+                    className="h-14 w-full rounded-[16px] border border-white/15 bg-black px-5 text-[17px] outline-none focus:border-[#FF4800]"
+                  />
+                </div>
+              )}
               <Erro texto={erro} />
               <BotaoPrincipal carregando={carregando}>Continuar</BotaoPrincipal>
             </form>
@@ -310,7 +355,7 @@ export function Confra() {
                   {levaConvidado && (
                     <div className="mt-5">
                       <label className="block text-[14px] text-white/60" htmlFor="convidado">
-                        Nome e sobrenome do convidado (pode deixar para depois)
+                        {externo ? 'Nome e sobrenome do convidado (e o CPF logo abaixo)' : 'Nome e sobrenome do convidado (pode deixar para depois)'}
                       </label>
                       <input
                         id="convidado"
@@ -319,6 +364,15 @@ export function Confra() {
                         placeholder="Ex.: Maria Silva"
                         autoCapitalize="words"
                         className="mt-2 h-13 w-full rounded-[14px] border border-white/15 bg-black px-4 py-3 text-[17px] outline-none focus:border-[#FF4800]"
+                      />
+                      <input
+                        inputMode="numeric"
+                        autoComplete="off"
+                        aria-label="CPF do convidado"
+                        value={formatarCpf(convidadoCpf)}
+                        onChange={e => setConvidadoCpf(e.target.value.replace(/\D/g, '').slice(0, 11))}
+                        placeholder={externo ? 'CPF do convidado' : 'CPF do convidado (opcional)'}
+                        className="mt-2 h-13 w-full rounded-[14px] border border-white/15 bg-black px-4 py-3 text-[17px] tabular-nums outline-none focus:border-[#FF4800]"
                       />
                       {nomeConvidado ? (
                         <label className="mt-3 flex items-start gap-3 text-[15px] text-white/80">

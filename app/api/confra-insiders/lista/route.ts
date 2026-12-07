@@ -62,11 +62,12 @@ export async function POST(req: NextRequest) {
     if (falha) return NextResponse.json({ error: falha }, { status: 400 })
   }
 
-  const [conf, ins] = await Promise.all([
+  const [conf, ins, ext] = await Promise.all([
     supabase
       .from('confra_insiders_2026')
-      .select('insider_id, nome, vai, leva_convidado, convidado_nome, bebe, open_pessoas, atualizado_em'),
+      .select('insider_id, nome, vai, leva_convidado, convidado_nome, convidado_cpf, externo, bebe, open_pessoas, atualizado_em'),
     supabase.from('dados_insiders').select('id, nome, ativo'),
+    supabase.from('confra_insiders_2026_externos').select('id, nome'),
   ])
   if (conf.error || ins.error) {
     console.error('[confra-lista]', conf.error?.message, ins.error?.message)
@@ -111,6 +112,8 @@ export async function POST(req: NextRequest) {
     ...porInsider.keys(),
   ])
   const nomes = new Map((ins.data ?? []).map(i => [i.id as string, i.nome as string]))
+  for (const e of ext.data ?? []) nomes.set(e.id as string, e.nome as string)
+  const externos = new Set((ext.data ?? []).map(e => e.id as string))
 
   const linhas = [...ids].map(id => {
     const c = confPorInsider.get(id)
@@ -140,6 +143,8 @@ export async function POST(req: NextRequest) {
       vai: c ? (c.vai as boolean) : null,
       convidado: c?.leva_convidado ? (c.convidado_nome as string | null) || 'Nome a informar' : null,
       levaConvidado: !!c?.leva_convidado,
+      externo: externos.has(id) || !!c?.externo,
+      convidadoCpf: (c?.convidado_cpf as string | null) ?? null,
       convidadoNome: (c?.convidado_nome as string | null) ?? null,
       pessoas,
       pessoasPagas: r.pagas,
@@ -182,7 +187,11 @@ export async function POST(req: NextRequest) {
 async function editar(supabase: SupabaseClient, body: Record<string, unknown>): Promise<string | null> {
   const insiderId = String(body.insider_id ?? '')
   if (!/^[0-9a-f-]{36}$/i.test(insiderId)) return 'Insider inválido.'
-  const { data: insider } = await supabase.from('dados_insiders').select('id, nome').eq('id', insiderId).maybeSingle()
+  const { data: insiderBase } = await supabase.from('dados_insiders').select('id, nome').eq('id', insiderId).maybeSingle()
+  const { data: externo } = insiderBase
+    ? { data: null }
+    : await supabase.from('confra_insiders_2026_externos').select('id, nome').eq('id', insiderId).maybeSingle()
+  const insider = insiderBase ?? externo
   if (!insider) return 'Insider não encontrado.'
 
   if (body.acao === 'apagar') {
@@ -208,6 +217,8 @@ async function editar(supabase: SupabaseClient, body: Record<string, unknown>): 
         convidado_nome: convidado || null,
         // A equipe responde pela idade do convidado quando edita.
         convidado_maior_18: !!convidado,
+        ...(levaConvidado ? {} : { convidado_cpf: null }),
+        externo: !!externo,
         bebe,
         open_pessoas: openPessoas,
         atualizado_em: new Date().toISOString(),

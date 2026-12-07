@@ -269,6 +269,10 @@ async function enviarComprovanteUmaVez(supabase: SupabaseClient, linha: LinhaPag
   if (!email) {
     const { data } = await supabase.from('dados_insiders').select('email').eq('id', linha.insider_id).maybeSingle()
     email = data?.email ?? null
+    if (!email) {
+      const { data: ext } = await supabase.from('confra_insiders_2026_externos').select('email').eq('id', linha.insider_id).maybeSingle()
+      email = ext?.email ?? null
+    }
   }
   const { data: conf } = await supabase
     .from('confra_insiders_2026')
