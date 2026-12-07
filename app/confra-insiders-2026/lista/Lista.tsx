@@ -9,6 +9,8 @@ type Linha = {
   nome: string
   levaConvidado: boolean
   convidadoNome: string | null
+  externo: boolean
+  convidadoCpf: string | null
   situacao: Situacao
   vai: boolean | null
   convidado: string | null
@@ -199,11 +201,13 @@ export function Lista() {
 
   function exportar() {
     const linhas = [
-      ['Insider', 'Situação', 'Convidado', 'Pessoas', 'Pessoas pagas', 'Bebe', 'Open de cerveja', 'Open pago', 'Valor pago', 'Falta pagar', 'Forma', 'Pago em', 'Pix gerado em', 'Cartões recusados', 'E-mail enviado', 'Respondeu em'],
+      ['Nome', 'Insider', 'Situação', 'Convidado', 'CPF do convidado', 'Pessoas', 'Pessoas pagas', 'Bebe', 'Open de cerveja', 'Open pago', 'Valor pago', 'Falta pagar', 'Forma', 'Pago em', 'Pix gerado em', 'Cartões recusados', 'E-mail enviado', 'Respondeu em'],
       ...dados!.linhas.map(l => [
         l.nome,
+        l.externo ? 'Não' : 'Sim',
         SITUACOES[l.situacao].rotulo,
         l.convidado ?? '',
+        l.convidadoCpf ?? '',
         String(l.pessoas),
         String(l.pessoasPagas),
         l.bebe === null ? '' : l.bebe ? 'Sim' : 'Não',
@@ -319,7 +323,14 @@ export function Lista() {
             <li key={l.id || `${l.nome}-${i}`} className="p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="font-semibold">{l.nome}</p>
+                <p className="font-semibold">
+                  {l.nome}
+                  {l.externo && (
+                    <span className="ml-2 rounded-full border border-white/20 px-2 py-0.5 align-middle text-[11px] font-semibold text-white/60">
+                      Não é Insider
+                    </span>
+                  )}
+                </p>
                 {l.vai && (
                   <p className="text-[13px] text-white/60">
                     {l.convidado ? `+ ${l.convidado}` : 'Sem convidado'}
