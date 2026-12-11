@@ -27,10 +27,10 @@ export const CONFRA = {
     { titulo: 'Lugar para dormir', texto: 'Tem onde passar a noite no rancho. Sábado vira domingo com a turma toda.' },
   ],
   aviso: 'Evento para maiores de 18 anos. Beba com moderação.',
-  /** Valor por pessoa (Insider e convidado), cobrado no Asaas. A conta é sempre do servidor. */
+  /** Valor sugerido por pessoa (Insider e convidado). Opcional: presença confirma sem pagar. */
   valorPorPessoa: 35,
   /** Para que serve o valor (pedido do Alex em 05/12). */
-  valorPara: 'O valor ajuda na alimentação do dia: almoço e pizza artesanal à noite.',
+  valorPara: 'O valor ajuda na alimentação do dia: almoço e pizza artesanal à noite. É opcional.',
   /** Open de cerveja opcional, por pessoa, para quem bebe. */
   valorOpen: 35,
   openTexto:
