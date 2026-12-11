@@ -69,6 +69,7 @@ export function Pagamento({
   pagamento,
   emailMascarado,
   onAtualizar,
+  onPular,
   onVoltar,
 }: {
   cpf: string;
@@ -77,6 +78,8 @@ export function Pagamento({
   pagamento: ResumoPagamento;
   emailMascarado: string | null;
   onAtualizar: (p: ResumoPagamento) => void;
+  /** Presença já está salva: pula a contribuição e volta ao resumo. */
+  onPular: () => void;
   onVoltar: () => void;
 }) {
   const [forma, setForma] = useState<"pix" | "cartao">("pix");
@@ -199,11 +202,15 @@ export function Pagamento({
         className="text-[13px] font-bold uppercase tracking-[0.3em]"
         style={{ color: LARANJA }}
       >
-        Último passo
+        Contribuição opcional
       </p>
       <h2 className="mt-3 text-[32px] font-black leading-none tracking-[-0.04em]">
-        {jaPagou ? "Falta pouco." : `Falta só o pagamento, ${nome}.`}
+        {jaPagou ? `Quer completar, ${nome}?` : `Quer contribuir, ${nome}?`}
       </h2>
+      <p className="mt-3 text-[15px] leading-snug text-white/65">
+        Sua presença já está confirmada. O valor ajuda na alimentação do dia e
+        é opcional.
+      </p>
 
       <dl className="mt-6 divide-y divide-white/10 rounded-[18px] border border-white/10">
         <div className="flex items-start justify-between gap-4 px-5 py-4">
@@ -513,6 +520,14 @@ export function Pagamento({
           ? `Comprovante por e-mail em ${emailMascarado}`
           : "Pagamento seguro pelo Asaas"}
       </p>
+
+      <button
+        type="button"
+        onClick={onPular}
+        className="mt-6 h-12 w-full rounded-[14px] border border-white/20 text-[16px] font-semibold"
+      >
+        Continuar sem pagar
+      </button>
 
       <button
         type="button"

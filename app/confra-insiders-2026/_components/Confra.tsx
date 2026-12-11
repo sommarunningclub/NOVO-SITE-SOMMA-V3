@@ -101,7 +101,8 @@ export function Confra() {
       setBebe(c.bebe ?? null)
       setOpenEscolha(c.bebe ? c.open_pessoas ?? 0 : null)
     }
-    setEtapa(!c ? 'form' : c.vai && d.pagamento.valorFalta > 0 ? 'pagar' : 'feito')
+    // Presença vale sem pagamento: quem já confirmou vê o resumo; a contribuição é opcional.
+    setEtapa(!c ? 'form' : 'feito')
   }
 
   const nomeConvidado = limparNome(convidado)
@@ -143,7 +144,7 @@ export function Confra() {
     })
     if (!d) return
     setSalvo(d.confirmacao)
-    setEtapa(d.confirmacao?.vai && d.pagamento.valorFalta > 0 ? 'pagar' : 'feito')
+    setEtapa('feito')
   }
 
   const opcoesOpen = levaConvidado
@@ -437,10 +438,10 @@ export function Confra() {
                 <div className="mt-8 rounded-[16px] border border-white/10 bg-black/40 px-5 py-4">
                 <div className="flex items-center justify-between gap-4">
                   <div>
-                    <p className="text-[13px] uppercase tracking-[0.12em] text-white/45">Valor</p>
+                    <p className="text-[13px] uppercase tracking-[0.12em] text-white/45">Contribuição (opcional)</p>
                     <p className="mt-0.5 text-[14px] text-white/60">
                       {pagamento && pagamento.valorPago > 0
-                        ? `Você já pagou ${reais(pagamento.valorPago)}`
+                        ? `Você já contribuiu com ${reais(pagamento.valorPago)}`
                         : openNoForm
                           ? `${pessoasNoForm} × entrada + ${openNoForm} × open, ${reais(CONFRA.valorPorPessoa)} cada · Pix ou cartão`
                           : `${reais(CONFRA.valorPorPessoa)} por pessoa · Pix ou cartão`}
@@ -448,13 +449,15 @@ export function Confra() {
                   </div>
                   <p className="text-[24px] font-black tabular-nums">{reais(aPagar)}</p>
                 </div>
-                <p className="mt-3 border-t border-white/10 pt-3 text-[14px] leading-snug text-white/60">{CONFRA.valorPara}</p>
+                <p className="mt-3 border-t border-white/10 pt-3 text-[14px] leading-snug text-white/60">
+                  {CONFRA.valorPara} Pode confirmar agora e contribuir depois, se quiser.
+                </p>
                 </div>
               )}
 
               <Erro texto={erro} />
               <BotaoPrincipal carregando={carregando}>
-                {vai === false ? 'Enviar resposta' : pagamento && aPagar === 0 ? 'Salvar' : 'Continuar para o pagamento'}
+                {vai === false ? 'Enviar resposta' : pagamento && aPagar === 0 ? 'Salvar' : 'Confirmar presença'}
               </BotaoPrincipal>
               <p className="mt-4 text-center text-[13px] text-white/40">{CONFRA.aviso}</p>
             </form>
@@ -470,6 +473,10 @@ export function Confra() {
               onAtualizar={p => {
                 setPagamento(p)
                 if (p.valorFalta === 0) setEtapa('feito')
+              }}
+              onPular={() => {
+                setErro('')
+                setEtapa('feito')
               }}
               onVoltar={() => {
                 setErro('')
@@ -488,9 +495,15 @@ export function Confra() {
               </h2>
               <p className="mt-3 text-[16px] leading-snug text-white/70">
                 {salvo.vai
-                  ? `Pagamento recebido e presença garantida na Confra Insiders.${
-                      emailMascarado ? ` O comprovante vai para ${emailMascarado}.` : ''
-                    } O desafio surpresa a gente revela no dia.`
+                  ? pagamento && pagamento.valorFalta === 0 && pagamento.valorPago > 0
+                    ? `Pagamento recebido e presença garantida na Confra Insiders.${
+                        emailMascarado ? ` O comprovante vai para ${emailMascarado}.` : ''
+                      } O desafio surpresa a gente revela no dia.`
+                    : `Presença garantida na Confra Insiders. O desafio surpresa a gente revela no dia.${
+                        pagamento && pagamento.valorFalta > 0
+                          ? ' A contribuição para a alimentação é opcional: pode pagar agora ou depois.'
+                          : ''
+                      }`
                   : 'Vamos sentir sua falta. Se mudar de ideia, é só entrar de novo com o seu CPF.'}
               </p>
               {!salvo.vai && pagamento && pagamento.valorPago > 0 ? (
@@ -518,15 +531,43 @@ export function Confra() {
                     valor={salvo.open_pessoas ? (salvo.open_pessoas > 1 ? 'Garantido para vocês dois' : 'Garantido para você') : 'Só as caixinhas'}
                   />
                 ) : null}
-                {salvo.vai && pagamento ? <Item rotulo="Pagamento" valor={`${reais(pagamento.valorPago)} pago`} /> : null}
+                {salvo.vai && pagamento ? (
+                  <Item
+                    rotulo="Contribuição"
+                    valor={
+                      pagamento.valorPago > 0
+                        ? pagamento.valorFalta > 0
+                          ? `${reais(pagamento.valorPago)} pago · falta ${reais(pagamento.valorFalta)}`
+                          : `${reais(pagamento.valorPago)} pago`
+                        : 'Opcional · ainda não contribuiu'
+                    }
+                  />
+                ) : null}
               </dl>
+              {salvo.vai && pagamento && pagamento.valorFalta > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setErro('')
+                    setEtapa('pagar')
+                  }}
+                  className="mt-3 flex h-12 w-full items-center justify-center rounded-[14px] text-[16px] font-bold text-black"
+                  style={{ background: LARANJA }}
+                >
+                  Contribuir com {reais(pagamento.valorFalta)}
+                </button>
+              ) : null}
               {salvo.vai && CONFRA.local ? (
                 <a
                   href={CONFRA.localMapa}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-3 flex h-12 w-full items-center justify-center rounded-[14px] text-[16px] font-bold text-black"
-                  style={{ background: LARANJA }}
+                  className={`mt-3 flex h-12 w-full items-center justify-center rounded-[14px] text-[16px] font-bold ${
+                    pagamento && pagamento.valorFalta > 0
+                      ? 'border border-white/20 text-white'
+                      : 'text-black'
+                  }`}
+                  style={pagamento && pagamento.valorFalta > 0 ? undefined : { background: LARANJA }}
                 >
                   Como chegar ao Rancho Moniz
                 </a>

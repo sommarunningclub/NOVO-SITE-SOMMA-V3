@@ -56,7 +56,7 @@ const SITUACOES: Record<Situacao, { rotulo: string; cor: string }> = {
   pago_parcial: { rotulo: 'Pagou parte', cor: 'bg-[#FFD60A]/15 text-[#FFD60A] border-[#FFD60A]/30' },
   pix_aberto: { rotulo: 'Gerou Pix, não pagou', cor: 'bg-[#FF9F0A]/15 text-[#FF9F0A] border-[#FF9F0A]/30' },
   recusado: { rotulo: 'Cartão recusado', cor: 'bg-[#FF453A]/15 text-[#FF8A80] border-[#FF453A]/30' },
-  sem_pagamento: { rotulo: 'Confirmou, não pagou', cor: 'bg-[#FF453A]/15 text-[#FF8A80] border-[#FF453A]/30' },
+  sem_pagamento: { rotulo: 'Confirmou sem pagar', cor: 'bg-white/5 text-white/70 border-white/15' },
   nao_vai: { rotulo: 'Não vai', cor: 'bg-white/5 text-white/50 border-white/10' },
   sem_resposta: { rotulo: 'Sem resposta', cor: 'bg-white/5 text-white/50 border-white/10' },
 }
@@ -65,7 +65,7 @@ const FILTROS: { id: 'todos' | 'pagou' | 'pix' | 'nao_pagou' | 'nao_vai' | 'sem_
   { id: 'todos', rotulo: 'Todos', casa: () => true },
   { id: 'pagou', rotulo: 'Pagaram', casa: s => s === 'pago' },
   { id: 'pix', rotulo: 'Pix gerado', casa: s => s === 'pix_aberto' },
-  { id: 'nao_pagou', rotulo: 'Ainda não pagaram', casa: s => s === 'sem_pagamento' || s === 'recusado' || s === 'pago_parcial' || s === 'pix_aberto' },
+  { id: 'nao_pagou', rotulo: 'Sem pagamento', casa: s => s === 'sem_pagamento' || s === 'recusado' || s === 'pago_parcial' || s === 'pix_aberto' },
   { id: 'nao_vai', rotulo: 'Não vão', casa: s => s === 'nao_vai' },
   { id: 'sem_resposta', rotulo: 'Sem resposta', casa: s => s === 'sem_resposta' },
 ]
@@ -279,7 +279,7 @@ export function Lista() {
           <Numero valor={t.confirmados} rotulo="Insiders que vão" />
           <Numero valor={t.pagos} rotulo="Pagaram tudo" />
           <Numero valor={t.pixAberto} rotulo="Gerou Pix, não pagou" />
-          <Numero valor={t.semPagamento} rotulo="Confirmou, não pagou" />
+          <Numero valor={t.semPagamento} rotulo="Confirmou sem pagar" />
           <Numero valor={`${t.semResposta} · ${t.naoVao}`} rotulo="Sem resposta · não vão" />
           <Numero valor={`${t.openPagos}/${t.openConfirmados}`} rotulo="Opens de cerveja pagos / pedidos" />
         </div>
