@@ -1,0 +1,494 @@
+/* Controle da apresentação no celular: uma mão, polegar, tela escura. */
+
+.app {
+  --tinta: #141414;
+  --papel: #f7f7f7;
+  --laranja: #ff2c03;
+  --suave: rgba(247, 247, 247, 0.62);
+  --fraco: rgba(247, 247, 247, 0.38);
+  --linha: rgba(247, 247, 247, 0.14);
+  --cartao: rgba(247, 247, 247, 0.06);
+  --bom: #35d07f;
+  --alerta: #ffb020;
+
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  max-width: 560px;
+  margin-inline: auto;
+  padding: env(safe-area-inset-top) 0 0;
+  background: var(--tinta);
+  color: var(--papel);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+.app button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.app button:disabled {
+  cursor: default;
+}
+.app button:focus-visible,
+.app input:focus-visible {
+  outline: 2px solid var(--laranja);
+  outline-offset: 2px;
+}
+
+.mono,
+.topoNome,
+.cadeado,
+.aviso,
+.slideNum,
+.aSeguir span,
+.tempos dt,
+.abas button,
+.grupo h2,
+.bloco h2 {
+  font-family: var(--font-cf-mono), ui-monospace, monospace;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* ── Topo ──────────────────────────────────────────────────────────────── */
+
+.topo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px 8px;
+}
+.logo {
+  height: 18px;
+  width: auto;
+}
+.topoNome {
+  flex: 1;
+  font-size: 11px;
+  color: var(--fraco);
+}
+.app .cadeado {
+  padding: 8px 12px;
+  border-radius: 999px;
+  box-shadow: 0 0 0 1px var(--linha);
+  font-size: 10.5px;
+}
+.app .cadeado[aria-pressed="true"] {
+  background: var(--alerta);
+  color: var(--tinta);
+  box-shadow: none;
+}
+
+.aviso {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  margin: 0 16px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--cartao);
+  font-size: 11px;
+  color: var(--suave);
+}
+.aviso i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--fraco);
+}
+.aviso[data-tom="bom"] i {
+  background: var(--bom);
+}
+.aviso[data-tom="bom"] {
+  color: var(--papel);
+}
+.aviso[data-tom="alerta"] {
+  background: rgba(255, 176, 32, 0.14);
+  color: var(--alerta);
+}
+.aviso[data-tom="alerta"] i {
+  background: var(--alerta);
+}
+.aviso[data-tom="ruim"] {
+  background: rgba(255, 44, 3, 0.16);
+  color: #ff8a70;
+}
+.aviso[data-tom="ruim"] i {
+  background: var(--laranja);
+}
+.aviso[data-tom="neutro"] i {
+  animation: pisca 0.8s ease-in-out infinite;
+}
+@keyframes pisca {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+/* ── Segurar ───────────────────────────────────────────────────────────── */
+
+.segurar {
+  position: relative;
+  overflow: hidden;
+}
+.segurar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  opacity: 0.22;
+  transform: scaleX(0);
+  transform-origin: left;
+  pointer-events: none;
+}
+.segurar[data-segurando]::after {
+  transform: scaleX(1);
+  transition: transform var(--ms, 700ms) linear;
+}
+
+.app .faixaTrava {
+  margin: 8px 16px 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--alerta);
+  color: var(--tinta);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: left;
+}
+
+/* ── Miolo ─────────────────────────────────────────────────────────────── */
+
+.miolo {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 16px 16px;
+}
+
+.aoVivo {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+  min-height: 0;
+}
+.app .etiqueta {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--papel);
+  color: var(--tinta);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.slide {
+  flex: 1;
+  min-height: 132px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--cartao);
+  box-shadow: inset 0 0 0 1px var(--linha);
+}
+.slideNum {
+  margin: 0;
+  font-size: 11px;
+  color: var(--fraco);
+}
+.slideNum strong {
+  font-weight: 700;
+  color: var(--papel);
+}
+.slideNum span {
+  margin-left: 8px;
+  color: var(--laranja);
+}
+.slideNome {
+  margin: 10px 0 0;
+  font-family: var(--font-cf-display), sans-serif;
+  font-stretch: 112%;
+  font-weight: 800;
+  font-size: clamp(24px, 7.4vw, 36px);
+  line-height: 1.02;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+.slideApoio {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--suave);
+}
+.pontos {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--linha);
+}
+.pontos li {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--linha);
+  font-size: 15.5px;
+  line-height: 1.35;
+}
+.pontos li:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.aSeguir {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--suave);
+}
+.aSeguir span {
+  margin-right: 8px;
+  font-size: 10px;
+  color: var(--fraco);
+}
+
+.tempos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 0;
+}
+.tempos div {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--cartao);
+}
+.tempos dt {
+  font-size: 9.5px;
+  color: var(--fraco);
+}
+.tempos dd {
+  margin: 4px 0 0;
+  font-family: var(--font-cf-display), sans-serif;
+  font-stretch: 112%;
+  font-weight: 700;
+  font-size: 24px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.tempos dd button {
+  padding: 2px 0;
+  color: var(--laranja);
+}
+
+.atalhos {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.atalhos button,
+.linhaBotoes button,
+.app .perigo {
+  min-height: 46px;
+  padding: 10px 8px;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px var(--linha);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.atalhos button[aria-pressed="true"],
+.linhaBotoes button[aria-pressed="true"] {
+  background: var(--papel);
+  color: var(--tinta);
+  box-shadow: none;
+}
+.app button:disabled:not(.cadeado) {
+  opacity: 0.35;
+}
+
+/* ── Avançar e voltar ──────────────────────────────────────────────────── */
+
+.passos {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 10px;
+  padding: 10px 16px 12px;
+  border-top: 1px solid var(--linha);
+}
+.passos button {
+  min-height: 84px;
+  border-radius: 18px;
+  font-family: var(--font-cf-display), sans-serif;
+  font-stretch: 112%;
+  font-weight: 800;
+  font-size: 22px;
+  letter-spacing: -0.02em;
+  transition: transform 0.08s ease;
+}
+.passos button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.app .voltar {
+  box-shadow: inset 0 0 0 1.5px rgba(247, 247, 247, 0.3);
+}
+.app .avancar {
+  background: var(--laranja);
+  color: var(--tinta);
+}
+
+/* ── Abas ──────────────────────────────────────────────────────────────── */
+
+.abas {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 0 8px env(safe-area-inset-bottom);
+  border-top: 1px solid var(--linha);
+  background: #101010;
+}
+.abas button {
+  min-height: 52px;
+  font-size: 10.5px;
+  color: var(--fraco);
+}
+.abas button[aria-current="page"] {
+  color: var(--papel);
+  box-shadow: inset 0 2px 0 var(--laranja);
+}
+
+/* ── Slides ────────────────────────────────────────────────────────────── */
+
+.busca {
+  width: 100%;
+  height: 46px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--cartao);
+  box-shadow: inset 0 0 0 1px var(--linha);
+  color: var(--papel);
+  font: inherit;
+  font-size: 16px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.busca::placeholder {
+  color: var(--fraco);
+}
+.vazio {
+  margin: 20px 0;
+  color: var(--suave);
+}
+.grupo {
+  margin-top: 18px;
+}
+.grupo h2,
+.bloco h2 {
+  margin: 0 0 6px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--linha);
+  font-size: 10.5px;
+  color: var(--laranja);
+}
+.grupo ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.grupo li button {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 8px;
+  border-radius: 10px;
+  font-size: 15.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  text-align: left;
+}
+.grupo li button span {
+  flex: none;
+  width: 2em;
+  font: 500 11px/1 var(--font-cf-mono), ui-monospace, monospace;
+  color: var(--fraco);
+}
+.grupo li button[aria-current] {
+  background: var(--papel);
+  color: var(--tinta);
+}
+.grupo li button[aria-current] span {
+  color: rgba(20, 20, 20, 0.5);
+}
+
+/* ── Mais ──────────────────────────────────────────────────────────────── */
+
+.bloco {
+  margin-bottom: 22px;
+}
+.bloco p {
+  margin: 10px 0 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--suave);
+}
+.linhaBotoes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 10px;
+}
+.aparelhos {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.aparelhos li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  font-size: 15px;
+  color: var(--suave);
+}
+.aparelhos li[data-ok] {
+  color: var(--papel);
+}
+.aparelhos i {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--laranja);
+}
+.aparelhos li[data-ok] i {
+  background: var(--bom);
+}
+.app .perigo {
+  width: 100%;
+  margin-top: 12px;
+  color: #ff8a70;
+  box-shadow: inset 0 0 0 1px rgba(255, 44, 3, 0.5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aviso[data-tom="neutro"] i {
+    animation: none;
+  }
+  .passos button {
+    transition: none;
+  }
+}
