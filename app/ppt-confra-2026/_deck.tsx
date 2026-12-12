@@ -493,7 +493,7 @@ const SLIDES: Tela[] = ROTEIRO.map((p) => {
 /* ── Deck ──────────────────────────────────────────────────────────────── */
 
 /** QR da capa para a plateia acompanhar pelo celular. Vazio na própria página de acompanhar. */
-const QrDaPlateia = createContext<{ svg: string; url: string } | null>(null);
+const QrDaPlateia = createContext<{ svg: string; url: string; linkControle?: string } | null>(null);
 
 function QrCapa() {
   const q = useContext(QrDaPlateia);
@@ -505,6 +505,12 @@ function QrCapa() {
         <strong>Acompanhe pelo celular</strong>
         Aponte a câmera para o QR e veja os slides no seu telefone.
       </p>
+      {/* Só no celular de quem apresenta: atalho para o controle, que no computador fica na barra. */}
+      {q.linkControle ? (
+        <a className={s.capaControle} href={q.linkControle}>
+          Abrir o controle da apresentação
+        </a>
+      ) : null}
     </aside>
   );
 }
@@ -520,9 +526,25 @@ export interface DeckProps {
   /** QR (SVG) e endereço da página de acompanhar, mostrados na capa. */
   qrPlateia?: string;
   urlPlateia?: string;
+  /** Link direto do controle (com a chave): entra sem código. Só para copiar, nunca para mostrar na tela. */
+  linkControle?: string;
+  /** Começa na tela "Este computador é o telão" (rota /live). */
+  preparo?: boolean;
 }
 
-export function Deck({ canal = null, qrControle, urlControle, canalPlateia = null, qrPlateia, urlPlateia }: DeckProps) {
+/** Como esta tela aparece na lista de aparelhos do controle. */
+function nomeDaTela(): string {
+  if (typeof navigator === "undefined") return "Telão";
+  return /Tizen|SMART-?TV|Web0S|webOS|BRAVIA|GoogleTV|Android TV|AFT/i.test(navigator.userAgent) ? "TV" : "Computador do telão";
+}
+
+export function Deck({ canal: canalDado = null, preparo = false, qrControle, urlControle, canalPlateia = null, qrPlateia, urlPlateia, linkControle }: DeckProps) {
+  // Tela grande entra como telão sozinha. Celular só entra pela rota /live, para
+  // quem folheia o deck no telefone não mexer na apresentação.
+  const [canal, setCanal] = useState<string | null>(preparo ? canalDado : null);
+  useEffect(() => {
+    if (!window.matchMedia("(max-width: 860px), (max-aspect-ratio: 1 / 1)").matches) setCanal(canalDado);
+  }, [canalDado]);
   const telao = Boolean(canal);
   const rolagem = useRef<HTMLDivElement>(null);
   const [ativo, setAtivo] = useState(0);
@@ -530,7 +552,21 @@ export function Deck({ canal = null, qrControle, urlControle, canalPlateia = nul
   const [pronto, setPronto] = useState(false);
   const [indice, setIndice] = useState(false);
   const [ocioso, setOcioso] = useState(false);
-  const [iniciado, setIniciado] = useState(!telao);
+  const [iniciado, setIniciado] = useState(!preparo);
+  /** Painel "Controle pelo celular", aberto pela barra no deck comum. */
+  const [painelControle, setPainelControle] = useState(false);
+  const [copiado, setCopiado] = useState(false);
+
+  const copiarLink = useCallback(async () => {
+    if (!linkControle) return;
+    try {
+      await navigator.clipboard.writeText(linkControle);
+    } catch {
+      window.prompt("Copie o link do controle:", linkControle);
+    }
+    setCopiado(true);
+    setTimeout(() => setCopiado(false), 2600);
+  }, [linkControle]);
   /** Slide em que a apresentação está (ou para onde está indo). */
   const posRef = useRef(0);
   /** Destino de uma rolagem comandada; enquanto existe, a rolagem não vira comando. */
@@ -538,9 +574,12 @@ export function Deck({ canal = null, qrControle, urlControle, canalPlateia = nul
   const alvoRelogio = useRef<ReturnType<typeof setTimeout>>(undefined);
   const visivelRef = useRef(0);
 
-  const vivo = useAoVivo({ canal, papel: "telao", nome: "Computador do telão", total: TOTAL, canalPlateia });
+  const vivo = useAoVivo({ canal, papel: "telao", nome: nomeDaTela(), total: TOTAL, canalPlateia: canal ? canalPlateia : null });
   const { estado, mudar, confirmar, espelhar } = vivo;
-  const qrCapa = useMemo(() => (qrPlateia ? { svg: qrPlateia, url: urlPlateia ?? "" } : null), [qrPlateia, urlPlateia]);
+  const qrCapa = useMemo(
+    () => (qrPlateia ? { svg: qrPlateia, url: urlPlateia ?? "", linkControle } : null),
+    [qrPlateia, urlPlateia, linkControle],
+  );
 
   /** Rola até o slide. `local` = pedido deste computador, que também avisa os outros aparelhos. */
   const irPara = useCallback(
@@ -642,6 +681,7 @@ export function Deck({ canal = null, qrControle, urlControle, canalPlateia = nul
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === "Escape") {
         setIndice(false);
+        setPainelControle(false);
         mudar((x) => (x.espera ? { espera: null } : null));
         return;
       }
@@ -766,6 +806,10 @@ export function Deck({ canal = null, qrControle, urlControle, canalPlateia = nul
           <button type="button" onClick={() => setIniciado(false)} aria-label="Ver aparelhos e QR do controle" data-sinal={vivo.conexao}>
             <i className={s.sinal} /> {sinal} · {controles.length} {controles.length === 1 ? "controle" : "controles"}
           </button>
+        ) : linkControle ? (
+          <button type="button" onClick={() => setPainelControle(true)} aria-label="Controle pelo celular">
+            Controle
+          </button>
         ) : null}
         <button type="button" onClick={() => irPara(posRef.current + 1, { local: true })} disabled={ativo === TOTAL - 1} aria-label="Próximo slide">
           →
@@ -807,47 +851,86 @@ export function Deck({ canal = null, qrControle, urlControle, canalPlateia = nul
         </div>
       ) : null}
 
-      {telao && !iniciado ? (
-        <div className={s.inicio} role="dialog" aria-modal="true" aria-label="Preparar o telão">
+      {(telao && !iniciado) || painelControle ? (
+        <div className={s.inicio} role="dialog" aria-modal="true" aria-label={telao ? "Preparar o telão" : "Controle pelo celular"}>
           <div className={s.inicioTexto}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/logo-somma.svg" alt="SOMMA" className={s.inicioLogo} />
-            <p className={s.rotulo}>Telão · SOMMA Insider 2027</p>
-            <h2 className={s.inicioTitulo}>Este computador é o telão.</h2>
-            <p className={s.inicioApoio}>
-              Aponte a câmera do celular para o QR, digite o código de acesso e controle a apresentação pela mão. O teclado e o
-              passador de slides deste computador continuam funcionando, mesmo sem internet.
-            </p>
-            <ul className={s.inicioEstado}>
-              <li data-ok={vivo.conexao === "ao-vivo" ? "1" : undefined}>
-                <i className={s.sinal} /> {sinal}
-              </li>
-              <li data-ok={controles.length ? "1" : undefined}>
-                <i className={s.sinal} />{" "}
-                {controles.length
-                  ? `${controles.length} ${controles.length === 1 ? "controle conectado" : "controles conectados"}`
-                  : "Nenhum controle conectado"}
-              </li>
-            </ul>
-            <button
-              type="button"
-              className={s.inicioBotao}
-              autoFocus
-              onClick={() => {
-                setIniciado(true);
-                if (!document.fullscreenElement) telaCheia();
-              }}
-            >
-              Iniciar telão em tela cheia
-            </button>
+            {telao ? (
+              <>
+                <p className={s.rotulo}>Telão · SOMMA Insider 2027</p>
+                <h2 className={s.inicioTitulo}>Esta tela é o telão.</h2>
+                <p className={s.inicioApoio}>
+                  Aponte a câmera do celular para o QR, digite o código de acesso e controle a apresentação pela mão. O teclado e
+                  o passador de slides desta tela continuam funcionando, mesmo sem internet.
+                </p>
+                <ul className={s.inicioEstado}>
+                  <li data-ok={vivo.conexao === "ao-vivo" ? "1" : undefined}>
+                    <i className={s.sinal} /> {sinal}
+                  </li>
+                  <li data-ok={controles.length ? "1" : undefined}>
+                    <i className={s.sinal} />{" "}
+                    {controles.length
+                      ? `${controles.length} ${controles.length === 1 ? "controle conectado" : "controles conectados"}`
+                      : "Nenhum controle conectado"}
+                  </li>
+                </ul>
+              </>
+            ) : (
+              <>
+                <p className={s.rotulo}>Controle · SOMMA Insider 2027</p>
+                <h2 className={s.inicioTitulo}>Controle pelo celular, de onde estiver.</h2>
+                <p className={s.inicioApoio}>
+                  Copie o link do controle e abra no seu celular: ele entra direto, sem código, e funciona em qualquer lugar com
+                  internet. Para o celular comandar, esta tela precisa estar ligada como telão.
+                </p>
+              </>
+            )}
+            <div className={s.inicioAcoes}>
+              {telao ? (
+                <button
+                  type="button"
+                  className={s.inicioBotao}
+                  autoFocus
+                  onClick={() => {
+                    setIniciado(true);
+                    if (!document.fullscreenElement) telaCheia();
+                  }}
+                >
+                  Iniciar telão em tela cheia
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className={s.inicioBotao}
+                  autoFocus
+                  onClick={() => {
+                    window.location.href = `/ppt-confra-2026/live#${posRef.current + 1}`;
+                  }}
+                >
+                  Ligar o telão nesta tela
+                </button>
+              )}
+              {linkControle ? (
+                <button type="button" className={s.inicioSecundario} onClick={copiarLink}>
+                  {copiado ? "Link copiado" : "Copiar link do controle"}
+                </button>
+              ) : null}
+              {telao ? null : (
+                <button type="button" className={s.inicioSecundario} onClick={() => setPainelControle(false)}>
+                  Fechar
+                </button>
+              )}
+            </div>
             <p className={s.inicioTeclas}>
-              → avança · ← volta · Q QR da plateia · B tela preta · L logo · I índice · F tela cheia · Esc fecha
+              {linkControle ? "O link copiado entra sem código: guarde só com você. " : ""}
+              {telao ? "→ avança · ← volta · Q QR da plateia · B tela preta · L logo · I índice · F tela cheia · Esc fecha" : ""}
             </p>
           </div>
           {qrControle ? (
             <div className={s.inicioQr}>
               <div className={s.qr} dangerouslySetInnerHTML={{ __html: qrControle }} />
-              <p>{urlControle}</p>
+              <p>{urlControle} · pede o código</p>
             </div>
           ) : null}
         </div>

@@ -1,7 +1,7 @@
 import "server-only";
 import { headers } from "next/headers";
 import QRCode from "qrcode";
-import { chavePlateia } from "./auth";
+import { chaveControle, chavePlateia } from "./auth";
 
 /** Endereço do site como o navegador o vê (produção, prévia ou rede local). */
 export async function origem(): Promise<string> {
@@ -24,4 +24,13 @@ export function qr(url: string): Promise<string> {
 export async function qrDaPlateia(): Promise<{ qrPlateia: string; urlPlateia: string }> {
   const base = `${await origem()}/ppt-confra-2026/ver`;
   return { qrPlateia: await qr(`${base}?k=${chavePlateia()}`), urlPlateia: base.replace(/^https?:\/\//, "") };
+}
+
+/**
+ * Controle pelo celular: o QR que aparece na tela leva ao endereço que pede o
+ * código; o link direto (com a chave) só é entregue para copiar.
+ */
+export async function linksDoControle(): Promise<{ qrControle: string; urlControle: string; linkControle: string }> {
+  const base = `${await origem()}/ppt-confra-2026/control`;
+  return { qrControle: await qr(base), urlControle: base.replace(/^https?:\/\//, ""), linkControle: `${base}?k=${chaveControle()}` };
 }

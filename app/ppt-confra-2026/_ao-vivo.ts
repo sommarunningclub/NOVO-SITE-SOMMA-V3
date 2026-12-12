@@ -384,6 +384,7 @@ export function usePlateia(canal: string, total: number) {
   const [visto, setVisto] = useState(0);
   const [agora, setAgora] = useState(() => Date.now());
   const [rodada, setRodada] = useState(0);
+  const ultimo = useRef<{ e: Estado; t: number } | null>(null);
 
   useEffect(() => {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -404,8 +405,18 @@ export function usePlateia(canal: string, total: number) {
       ch.on("broadcast", { event: EVENTO }, ({ payload }) => {
         const m = payload as Mensagem;
         if (m?.t !== "e" || m.papel !== "telao" || !estadoValido(m.e, total)) return;
-        setVisto(Date.now());
-        setEstado((antes) => (antes && antes.v === m.e.v && antes.por === m.e.por ? antes : m.e));
+        const t = Date.now();
+        setVisto(t);
+        // Pode haver mais de uma tela ligada: vale o estado mais novo. Um mais velho só
+        // entra se o que eu tinha parou de chegar (a apresentação recomeçou do zero).
+        const u = ultimo.current;
+        const igual = !!u && u.e.v === m.e.v && u.e.por === m.e.por;
+        if (igual) {
+          u.t = t;
+        } else if (!u || maisNovo(m.e, u.e) || t - u.t > TELAO_SOME_MS) {
+          ultimo.current = { e: m.e, t };
+          setEstado(m.e);
+        }
       });
       ch.subscribe((status) => {
         if (fechado) return;
