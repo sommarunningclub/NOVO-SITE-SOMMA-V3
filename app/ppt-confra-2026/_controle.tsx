@@ -160,7 +160,7 @@ export function Controle({ canal }: { canal: string }) {
     conexao !== "ao-vivo"
       ? { tom: "ruim", texto: conexao === "conectando" ? "Conectando…" : "Sem conexão. O telão segue pelo teclado." }
       : !telaoNoAr
-        ? { tom: "alerta", texto: "Telão desconectado. Abra /live no computador do telão." }
+        ? { tom: "alerta", texto: "Nenhuma tela ligada. Abra ou recarregue a apresentação na TV ou no computador." }
         : envio === "enviando"
           ? { tom: "neutro", texto: "Enviando…" }
           : envio === "falhou"
@@ -350,9 +350,17 @@ export function Controle({ canal }: { canal: string }) {
             <div className={s.bloco}>
               <h2>Aparelhos</h2>
               <ul className={s.aparelhos}>
-                <li data-ok={telaoNoAr ? "1" : undefined}>
-                  <i /> {telaoNoAr ? telaoes[0]?.nome ?? "Telão" : "Telão desconectado"}
-                </li>
+                {telaoNoAr && telaoes.length ? (
+                  telaoes.map((a) => (
+                    <li key={a.id} data-ok="1">
+                      <i /> {a.nome}
+                    </li>
+                  ))
+                ) : (
+                  <li data-ok={telaoNoAr ? "1" : undefined}>
+                    <i /> {telaoNoAr ? "Telão" : "Telão desconectado"}
+                  </li>
+                )}
                 {controles.map((a) => (
                   <li key={a.id} data-ok="1">
                     <i /> Controle · {a.nome}

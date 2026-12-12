@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Deck } from "../_deck";
 import { Gate } from "../_gate";
 import { canalAoVivo, canalPlateia, temAcesso } from "../auth";
-import { origem, qr, qrDaPlateia } from "../_servidor";
+import { linksDoControle, qrDaPlateia } from "../_servidor";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Telão · SOMMA Insider 2027" };
@@ -15,14 +15,5 @@ export const metadata: Metadata = { title: "Telão · SOMMA Insider 2027" };
 export default async function PptConfra2026LivePage() {
   if (!(await temAcesso())) return <Gate />;
 
-  const urlControle = `${await origem()}/ppt-confra-2026/control`;
-  return (
-    <Deck
-      canal={canalAoVivo()}
-      canalPlateia={canalPlateia()}
-      qrControle={await qr(urlControle)}
-      urlControle={urlControle.replace(/^https?:\/\//, "")}
-      {...(await qrDaPlateia())}
-    />
-  );
+  return <Deck preparo canal={canalAoVivo()} canalPlateia={canalPlateia()} {...(await linksDoControle())} {...(await qrDaPlateia())} />;
 }

@@ -96,3 +96,16 @@ export function chavePlateia(): string {
 export function chavePlateiaValida(k: string | undefined): boolean {
   return !!k && iguais(k, chavePlateia());
 }
+
+/**
+ * Chave do link direto do controle: abre /control sem pedir o código, para
+ * quem apresenta comandar de qualquer lugar. Só sai pelo botão "Copiar link",
+ * dentro do deck já aberto com o código; o QR mostrado na tela não a carrega.
+ */
+export function chaveControle(): string {
+  return assina("chave-controle").slice(0, 24);
+}
+
+export function chaveControleValida(k: string | undefined): boolean {
+  return !!k && iguais(k, chaveControle());
+}
