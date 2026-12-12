@@ -144,7 +144,7 @@ export function Controle({ canal }: { canal: string }) {
     [mudar],
   );
   const espera = useCallback(
-    (modo: "logo" | "preto") => {
+    (modo: "logo" | "preto" | "qr") => {
       vibra();
       mudar((e) => ({ espera: e.espera === modo ? null : modo }));
     },
@@ -222,7 +222,8 @@ export function Controle({ canal }: { canal: string }) {
           <section className={s.aoVivo} aria-label="Ao vivo">
             {estado.espera ? (
               <button type="button" className={s.etiqueta} onClick={() => espera(estado.espera!)} disabled={travado}>
-                {estado.espera === "logo" ? "Espera com a logo no telão" : "Tela preta no telão"} · toque para tirar
+                {estado.espera === "logo" ? "Espera com a logo no telão" : estado.espera === "qr" ? "QR de acompanhar no telão" : "Tela preta no telão"} · toque
+                para tirar
               </button>
             ) : null}
 
@@ -268,6 +269,9 @@ export function Controle({ canal }: { canal: string }) {
               </button>
               <button type="button" aria-pressed={estado.espera === "preto"} onClick={() => espera("preto")} disabled={travado}>
                 Tela preta
+              </button>
+              <button type="button" aria-pressed={estado.espera === "qr"} onClick={() => espera("qr")} disabled={travado}>
+                QR plateia
               </button>
               <Segurar onFeito={() => ir(() => 0)} disabled={travado}>
                 Início
@@ -324,7 +328,10 @@ export function Controle({ canal }: { canal: string }) {
                   Tela preta
                 </button>
               </div>
-              <p>Os slides continuam por baixo. Avançar ou voltar tira a espera.</p>
+              <p>
+                Os slides continuam por baixo. Avançar ou voltar tira a espera. O atalho QR plateia mostra em tela cheia o QR para
+                as pessoas acompanharem pelo celular.
+              </p>
             </div>
 
             <div className={s.bloco}>

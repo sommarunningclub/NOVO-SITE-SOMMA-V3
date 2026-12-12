@@ -295,12 +295,62 @@
   letter-spacing: -0.01em;
   color: var(--fg-suave);
 }
+.capaLado {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: calc(var(--u) * 2.4);
+  min-width: 0;
+}
 .capaSimbolo {
   position: relative;
   aspect-ratio: 1;
   width: 100%;
   max-width: calc(var(--u) * 32);
-  justify-self: end;
+}
+/* Com o QR na capa, o símbolo encolhe para os dois caberem na coluna. */
+.capaLado:has(.qrCapa) .capaSimbolo {
+  max-width: calc(var(--u) * 20);
+}
+.qrCapa {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 1.6);
+  width: 100%;
+  max-width: calc(var(--u) * 31);
+  padding: calc(var(--u) * 1.2);
+  border-radius: calc(var(--u) * 1.2);
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+  box-shadow: inset 0 0 0 1px var(--linha);
+}
+.qrCapaCodigo {
+  flex: none;
+  width: calc(var(--u) * 13);
+  padding: calc(var(--u) * 0.7);
+  border-radius: calc(var(--u) * 0.7);
+  background: var(--papel);
+}
+.qrCapaCodigo svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.qrCapa p {
+  margin: 0;
+  font-size: clamp(12px, calc(var(--u) * 1.15), 26px);
+  line-height: 1.35;
+  color: var(--fg-suave);
+}
+.qrCapa strong {
+  display: block;
+  margin-bottom: 0.35em;
+  font-family: var(--font-cf-display), sans-serif;
+  font-stretch: 112%;
+  font-weight: 800;
+  font-size: 1.3em;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  color: var(--fg);
 }
 .capaSimbolo img {
   object-fit: contain;
@@ -1341,6 +1391,42 @@
   transform: none;
 }
 
+/* ── Plateia: acompanhar pelo celular ──────────────────────────────────── */
+
+.plateiaSlide {
+  animation: surge 0.4s ease both;
+}
+.plateiaAviso {
+  position: absolute;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + 10px);
+  z-index: 55;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: rgba(20, 20, 20, 0.86);
+  box-shadow: 0 0 0 1px rgba(247, 247, 247, 0.16);
+  color: rgba(247, 247, 247, 0.85);
+  font: 500 10.5px/1 var(--font-cf-mono), ui-monospace, monospace;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.plateiaAviso i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ffb020;
+}
+.plateiaAviso[data-ok] i {
+  background: #35d07f;
+}
+
 /* ── Telão: espera, sinal e tela de início ─────────────────────────────── */
 
 .espera {
@@ -1355,6 +1441,43 @@
 }
 .espera[data-modo="preto"] {
   background: #000;
+}
+/* QR de acompanhar em tela cheia: grande o bastante para ler do fundo da sala. */
+.espera[data-modo="qr"] {
+  gap: calc(var(--u) * 5);
+  padding: calc(var(--u) * 5);
+  background: var(--tinta);
+  color: var(--papel);
+}
+.qrGrande {
+  flex: none;
+  width: min(42vw, 74vh);
+  padding: min(2.2vw, 4vh);
+  border-radius: calc(var(--u) * 1.6);
+  background: var(--papel);
+}
+.qrGrande svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.qrGrandeTexto {
+  max-width: 14em;
+  margin: 0;
+  font-size: clamp(16px, calc(var(--u) * 1.9), 42px);
+  line-height: 1.35;
+  color: rgba(247, 247, 247, 0.7);
+}
+.qrGrandeTexto strong {
+  display: block;
+  margin-bottom: 0.4em;
+  font-family: var(--font-cf-display), sans-serif;
+  font-stretch: 112%;
+  font-weight: 800;
+  font-size: 2.3em;
+  line-height: 0.98;
+  letter-spacing: -0.025em;
+  color: var(--papel);
 }
 .espera img {
   width: min(38vw, 68vh);
@@ -1515,7 +1638,8 @@
   .cracha,
   .espera,
   .espera img,
-  .bolha {
+  .bolha,
+  .plateiaSlide {
     animation: none;
   }
   .deck[data-pronto] .cresce,
@@ -1614,10 +1738,37 @@
     margin-top: 7vw;
     font-size: clamp(16px, 4.6vw, 24px);
   }
-  .capaSimbolo {
+  .capaLado {
+    display: contents;
+  }
+  .capaSimbolo,
+  .capaLado:has(.qrCapa) .capaSimbolo {
     order: -1;
     max-width: 38vw;
     justify-self: start;
+  }
+  .qrCapa {
+    gap: 4vw;
+    max-width: none;
+    padding: 3vw;
+    border-radius: 3vw;
+  }
+  .espera[data-modo="qr"] {
+    flex-direction: column;
+    gap: 8vw;
+    padding: 8vw;
+    text-align: center;
+  }
+  .qrGrande {
+    width: min(78vw, 50vh);
+  }
+  .qrCapaCodigo {
+    width: 24vw;
+    padding: 1.6vw;
+    border-radius: 1.6vw;
+  }
+  .qrCapa p {
+    font-size: clamp(12px, 3.3vw, 16px);
   }
 
   .ano,

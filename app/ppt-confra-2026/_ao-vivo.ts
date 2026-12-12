@@ -22,7 +22,8 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
    ══════════════════════════════════════════════════════════════════════════ */
 
 export type Papel = "telao" | "controle";
-export type Espera = null | "logo" | "preto";
+/** "qr" não é pausa: é o QR de acompanhar em tela cheia, por cima do slide. */
+export type Espera = null | "logo" | "preto" | "qr";
 
 export interface Estado {
   /** Versão: sobe a cada mudança. */
@@ -82,14 +83,24 @@ function estadoValido(e: unknown, total: number): e is Estado {
     Number.isInteger(x.i) &&
     (x.i as number) >= 0 &&
     (x.i as number) < total &&
-    (x.espera === null || x.espera === "logo" || x.espera === "preto") &&
+    (x.espera === null || x.espera === "logo" || x.espera === "preto" || x.espera === "qr") &&
     (x.inicio === null || typeof x.inicio === "number") &&
     typeof x.desde === "number"
   );
 }
 
-export function useAoVivo(opts: { canal: string | null; papel: Papel; nome: string; total: number; slideInicial?: number }) {
+export function useAoVivo(opts: {
+  canal: string | null;
+  papel: Papel;
+  nome: string;
+  total: number;
+  slideInicial?: number;
+  /** Só no telão: canal em que ele repete o slide atual para quem acompanha pelo celular. */
+  canalPlateia?: string | null;
+}) {
   const { canal, papel, total } = opts;
+  const canalPlateia = papel === "telao" ? (opts.canalPlateia ?? null) : null;
+  const plateiaRef = useRef<{ ch: RealtimeChannel; pronto: boolean } | null>(null);
   // O nome pode chegar um instante depois (o celular descobre qual é); não vale reconectar por isso.
   const nomeRef = useRef(opts.nome);
   nomeRef.current = opts.nome;
@@ -124,6 +135,14 @@ export function useAoVivo(opts: { canal: string | null; papel: Papel; nome: stri
     () => enviar({ t: "e", e: estadoRef.current, de: meuId.current, papel }),
     [enviar, papel],
   );
+
+  /** Repete o estado atual no canal da plateia (só o telão tem esse canal). */
+  const espelhar = useCallback(() => {
+    const p = plateiaRef.current;
+    if (!p?.pronto) return;
+    const m: Mensagem = { t: "e", e: estadoRef.current, de: meuId.current, papel: "telao" };
+    void p.ch.send({ type: "broadcast", event: EVENTO, payload: m });
+  }, []);
 
   /** Aplica um estado vindo de fora, se for mais novo que o meu. */
   const adotar = useCallback((novo: Estado) => {
@@ -210,6 +229,22 @@ export function useAoVivo(opts: { canal: string | null; papel: Papel; nome: stri
       const ch = cliente.channel(canal, { config: { broadcast: { self: false }, presence: { key: meuId.current } } });
       canalRef.current = ch;
 
+      // Canal da plateia: o telão só fala nele (e responde quando alguém acaba de chegar).
+      let chPlateia: RealtimeChannel | null = null;
+      if (canalPlateia) {
+        const cp = cliente.channel(canalPlateia, { config: { broadcast: { self: false } } });
+        chPlateia = cp;
+        const ref = { ch: cp, pronto: false };
+        plateiaRef.current = ref;
+        cp.on("broadcast", { event: EVENTO }, ({ payload }) => {
+          if ((payload as Mensagem | null)?.t === "q") espelhar();
+        });
+        cp.subscribe((status) => {
+          ref.pronto = status === "SUBSCRIBED";
+          if (ref.pronto) espelhar();
+        });
+      }
+
       const confirmou = (v: number, por: string) => {
         const p = pendente.current;
         if (!p || v < p.v || (v === p.v && por !== p.por)) return;
@@ -269,7 +304,13 @@ export function useAoVivo(opts: { canal: string | null; papel: Papel; nome: stri
         }
       });
 
-      const batimento = papel === "telao" ? setInterval(anunciar, BATIMENTO_MS) : undefined;
+      const batimento =
+        papel === "telao"
+          ? setInterval(() => {
+              anunciar();
+              espelhar();
+            }, BATIMENTO_MS)
+          : undefined;
 
       // Voltou a aba, a rede ou o celular foi desbloqueado: confere a ligação e pede o estado.
       let relogio: ReturnType<typeof setTimeout>;
@@ -298,6 +339,8 @@ export function useAoVivo(opts: { canal: string | null; papel: Papel; nome: stri
         prontoRef.current = false;
         canalRef.current = null;
         void cliente.removeChannel(ch);
+        if (chPlateia) void cliente.removeChannel(chPlateia);
+        plateiaRef.current = null;
       };
       if (fechado) limpar();
     })();
@@ -306,7 +349,7 @@ export function useAoVivo(opts: { canal: string | null; papel: Papel; nome: stri
       fechado = true;
       limpar();
     };
-  }, [canal, papel, total, rodada, adotar, anunciar, enviar]);
+  }, [canal, canalPlateia, papel, total, rodada, adotar, anunciar, enviar, espelhar]);
 
   // Relógio leve: o telão "some" quando para de dar sinal.
   const [agora, setAgora] = useState(() => Date.now());
@@ -319,10 +362,90 @@ export function useAoVivo(opts: { canal: string | null; papel: Papel; nome: stri
     estado,
     mudar,
     confirmar,
+    espelhar,
     conexao,
     aparelhos,
     envio,
     agora,
     telaoNoAr: conexao === "ao-vivo" && telaoVisto > 0 && agora - telaoVisto < TELAO_SOME_MS,
   };
+}
+
+/* ── Plateia ───────────────────────────────────────────────────────────── */
+
+/**
+ * Quem acompanha pelo celular: só escuta o canal da plateia e mostra o slide
+ * que o telão anunciou por último. Não manda estado nenhum; a única mensagem
+ * que envia é "acabei de chegar", para o telão repetir onde está.
+ */
+export function usePlateia(canal: string, total: number) {
+  const [estado, setEstado] = useState<Estado | null>(null);
+  const [conectado, setConectado] = useState(false);
+  const [visto, setVisto] = useState(0);
+  const [agora, setAgora] = useState(() => Date.now());
+  const [rodada, setRodada] = useState(0);
+
+  useEffect(() => {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const chave = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (!url || !chave) return;
+    let fechado = false;
+    let limpar = () => {};
+
+    void (async () => {
+      const { createClient } = await import("@supabase/supabase-js");
+      if (fechado) return;
+      const cliente = createClient(url, chave, { auth: { persistSession: false, autoRefreshToken: false } });
+      const ch = cliente.channel(canal, { config: { broadcast: { self: false } } });
+      let pronto = false;
+      const cheguei = () => {
+        if (pronto) void ch.send({ type: "broadcast", event: EVENTO, payload: { t: "q", de: "plateia" } });
+      };
+      ch.on("broadcast", { event: EVENTO }, ({ payload }) => {
+        const m = payload as Mensagem;
+        if (m?.t !== "e" || m.papel !== "telao" || !estadoValido(m.e, total)) return;
+        setVisto(Date.now());
+        setEstado((antes) => (antes && antes.v === m.e.v && antes.por === m.e.por ? antes : m.e));
+      });
+      ch.subscribe((status) => {
+        if (fechado) return;
+        pronto = status === "SUBSCRIBED";
+        setConectado(pronto);
+        cheguei();
+      });
+
+      // Celular desbloqueado ou rede de volta: pede o slide atual e, se a ligação morreu, refaz.
+      let relogio: ReturnType<typeof setTimeout>;
+      const acordar = () => {
+        if (document.visibilityState !== "visible") return;
+        cheguei();
+        clearTimeout(relogio);
+        relogio = setTimeout(() => {
+          if (!fechado && !pronto) setRodada((r) => r + 1);
+        }, 4000);
+      };
+      document.addEventListener("visibilitychange", acordar);
+      window.addEventListener("online", acordar);
+      limpar = () => {
+        clearTimeout(relogio);
+        document.removeEventListener("visibilitychange", acordar);
+        window.removeEventListener("online", acordar);
+        void cliente.removeChannel(ch);
+      };
+      if (fechado) limpar();
+    })();
+
+    return () => {
+      fechado = true;
+      limpar();
+      setConectado(false);
+    };
+  }, [canal, total, rodada]);
+
+  useEffect(() => {
+    const t = setInterval(() => setAgora(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  return { estado, conectado, aoVivo: conectado && visto > 0 && agora - visto < TELAO_SOME_MS };
 }
