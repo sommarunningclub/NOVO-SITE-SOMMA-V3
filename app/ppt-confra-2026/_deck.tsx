@@ -18,6 +18,7 @@ import {
   type Momento,
 } from "./_dados";
 import { ROTEIRO, TOTAL } from "./_roteiro";
+import { SlideBase, SlideCheckins, SlideEncontros, SlideFrequencia, SlideMapa, SlidePerfil } from "./_dados-slides";
 import { useAoVivo } from "./_ao-vivo";
 
 /* ══════════════════════════════════════════════════════════════════════════
@@ -317,6 +318,12 @@ const TELAS: Tela[] = [
       </div>
     ),
   },
+  { id: "dados-checkins", secao: "", nome: "", tema: "tinta", conteudo: (visto) => <SlideCheckins visto={visto} /> },
+  { id: "dados-base", secao: "", nome: "", tema: "papel", conteudo: (visto) => <SlideBase visto={visto} /> },
+  { id: "dados-perfil", secao: "", nome: "", tema: "tinta", conteudo: (visto) => <SlidePerfil visto={visto} /> },
+  { id: "dados-mapa", secao: "", nome: "", tema: "tinta", conteudo: (visto) => <SlideMapa visto={visto} /> },
+  { id: "dados-encontros", secao: "", nome: "", tema: "papel", conteudo: () => <SlideEncontros /> },
+  { id: "dados-frequencia", secao: "", nome: "", tema: "tinta", conteudo: (visto) => <SlideFrequencia visto={visto} /> },
   lista("direcao", "Uma nova fase do Somma", LISTAS.direcao),
   {
     id: "referencia",

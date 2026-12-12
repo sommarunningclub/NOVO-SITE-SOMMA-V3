@@ -10,6 +10,7 @@ import {
   NOVAS_EXPERIENCIAS,
   NUMEROS,
 } from "./_dados";
+import { PONTOS_DADOS } from "./_comunidade-pontos";
 
 /**
  * Roteiro da apresentação: a ordem dos slides e o que cada um diz, sem nada
@@ -82,6 +83,16 @@ export const ROTEIRO: Passo[] = [
       "Novembro: Zerando a Praia com Red Bull e ações Michelob.",
     ],
   },
+  ...(
+    [
+      ["dados-checkins", "Check-ins em 2026", "Feitos pelo site desde 7 de março.", PONTOS_DADOS.checkins],
+      ["dados-base", "A base triplicou em 2026", "Pessoas com cadastro ou check-in pelo site.", PONTOS_DADOS.base],
+      ["dados-perfil", "Quem corre com a gente", "Sexo e idade de quem está na base.", PONTOS_DADOS.perfil],
+      ["dados-mapa", "Onde mora o nosso público", "Mapa do DF e do Entorno, por região.", PONTOS_DADOS.mapa],
+      ["dados-encontros", "Os maiores encontros do ano", "Check-ins por encontro.", PONTOS_DADOS.encontros],
+      ["dados-frequencia", "Um em cada três voltou", "Frequência e pelotões.", PONTOS_DADOS.frequencia],
+    ] as const
+  ).map(([id, nome, apoio, pontos]): Passo => ({ id, secao: "O clube em dados", nome, apoio, pontos: [...pontos] })),
   lista("direcao", "Uma nova fase do Somma", LISTAS.direcao),
   {
     id: "referencia",
