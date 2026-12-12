@@ -77,3 +77,22 @@ export const COOKIE_OPTS = {
 export function canalAoVivo(): string {
   return `ppt-confra-${assina("canal-ao-vivo").slice(0, 24)}`;
 }
+
+/**
+ * Canal da plateia: o telão repete nele o slide em que está, e quem acompanha
+ * pelo celular só escuta. É outro canal de propósito: quem tem o endereço de
+ * acompanhar não recebe o nome do canal de comando, então não tem como mexer
+ * no telão.
+ */
+export function canalPlateia(): string {
+  return `ppt-confra-plateia-${assina("canal-plateia").slice(0, 24)}`;
+}
+
+/** Chave que vai no QR da capa: abre a página de acompanhar sem pedir o código. */
+export function chavePlateia(): string {
+  return assina("chave-plateia").slice(0, 20);
+}
+
+export function chavePlateiaValida(k: string | undefined): boolean {
+  return !!k && iguais(k, chavePlateia());
+}

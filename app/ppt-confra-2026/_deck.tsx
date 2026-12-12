@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import s from "./deck.module.css";
 import {
@@ -19,7 +19,7 @@ import {
 } from "./_dados";
 import { ROTEIRO, TOTAL } from "./_roteiro";
 import { SlideBase, SlideCheckins, SlideEncontros, SlideFrequencia, SlideMapa, SlidePerfil } from "./_dados-slides";
-import { useAoVivo } from "./_ao-vivo";
+import { useAoVivo, usePlateia } from "./_ao-vivo";
 
 /* ══════════════════════════════════════════════════════════════════════════
    SOMMA Insider 2027 · apresentação da Confra 2026.
@@ -246,9 +246,12 @@ const TELAS: Tela[] = [
             <span>Cultura.</span> <span>Compromisso.</span> <span>Experiência.</span>
           </p>
         </div>
-        {/* Símbolo inteiro, sem recorte nem rotação, como pede o manual da marca. */}
-        <div className={`${s.capaSimbolo} ${s.rvFoto}`} style={{ "--d": 2 } as React.CSSProperties}>
-          <Image src="/ppt-confra-2026/simbolo-laranja.png" alt="" aria-hidden fill sizes="(max-width: 860px) 60vw, 40vw" priority />
+        <div className={s.capaLado}>
+          {/* Símbolo inteiro, sem recorte nem rotação, como pede o manual da marca. */}
+          <div className={`${s.capaSimbolo} ${s.rvFoto}`} style={{ "--d": 2 } as React.CSSProperties}>
+            <Image src="/ppt-confra-2026/simbolo-laranja.png" alt="" aria-hidden fill sizes="(max-width: 860px) 60vw, 40vw" priority />
+          </div>
+          <QrCapa />
         </div>
       </div>
     ),
@@ -489,15 +492,37 @@ const SLIDES: Tela[] = ROTEIRO.map((p) => {
 
 /* ── Deck ──────────────────────────────────────────────────────────────── */
 
+/** QR da capa para a plateia acompanhar pelo celular. Vazio na própria página de acompanhar. */
+const QrDaPlateia = createContext<{ svg: string; url: string } | null>(null);
+
+function QrCapa() {
+  const q = useContext(QrDaPlateia);
+  if (!q) return null;
+  return (
+    <aside className={`${s.qrCapa} ${s.rv}`} style={{ "--d": 4 } as React.CSSProperties} aria-label="Acompanhe pelo celular">
+      <div className={s.qrCapaCodigo} dangerouslySetInnerHTML={{ __html: q.svg }} />
+      <p>
+        <strong>Acompanhe pelo celular</strong>
+        Aponte a câmera para o QR e veja os slides no seu telefone.
+      </p>
+    </aside>
+  );
+}
+
 export interface DeckProps {
   /** Canal ao vivo. Com ele o deck é o telão e obedece ao controle do celular. */
   canal?: string | null;
   /** QR (SVG) e endereço do controle, mostrados na tela de início do telão. */
   qrControle?: string;
   urlControle?: string;
+  /** Canal em que o telão repete o slide atual para quem acompanha pelo celular. */
+  canalPlateia?: string | null;
+  /** QR (SVG) e endereço da página de acompanhar, mostrados na capa. */
+  qrPlateia?: string;
+  urlPlateia?: string;
 }
 
-export function Deck({ canal = null, qrControle, urlControle }: DeckProps) {
+export function Deck({ canal = null, qrControle, urlControle, canalPlateia = null, qrPlateia, urlPlateia }: DeckProps) {
   const telao = Boolean(canal);
   const rolagem = useRef<HTMLDivElement>(null);
   const [ativo, setAtivo] = useState(0);
@@ -513,8 +538,9 @@ export function Deck({ canal = null, qrControle, urlControle }: DeckProps) {
   const alvoRelogio = useRef<ReturnType<typeof setTimeout>>(undefined);
   const visivelRef = useRef(0);
 
-  const vivo = useAoVivo({ canal, papel: "telao", nome: "Computador do telão", total: TOTAL });
-  const { estado, mudar, confirmar } = vivo;
+  const vivo = useAoVivo({ canal, papel: "telao", nome: "Computador do telão", total: TOTAL, canalPlateia });
+  const { estado, mudar, confirmar, espelhar } = vivo;
+  const qrCapa = useMemo(() => (qrPlateia ? { svg: qrPlateia, url: urlPlateia ?? "" } : null), [qrPlateia, urlPlateia]);
 
   /** Rola até o slide. `local` = pedido deste computador, que também avisa os outros aparelhos. */
   const irPara = useCallback(
@@ -587,9 +613,11 @@ export function Deck({ canal = null, qrControle, urlControle }: DeckProps) {
 
   /* Estado vindo do controle (ou de outro telão): vai ao slide e confirma o que desenhou. */
   useEffect(() => {
+    // Quem acompanha pelo celular recebe a mudança na hora, venha ela do teclado ou do controle.
+    espelhar();
     if (estado.i !== posRef.current) irPara(estado.i);
     else if (alvoRef.current === null) confirmar();
-  }, [estado, irPara, confirmar]);
+  }, [estado, irPara, confirmar, espelhar]);
 
   /* No telão as fotos carregam todas de uma vez, para não depender da rede no meio da fala. */
   useEffect(() => {
@@ -605,7 +633,7 @@ export function Deck({ canal = null, qrControle, urlControle }: DeckProps) {
   }, []);
 
   const alternarEspera = useCallback(
-    (modo: "logo" | "preto") => mudar((e) => ({ espera: e.espera === modo ? null : modo })),
+    (modo: "logo" | "preto" | "qr") => mudar((e) => ({ espera: e.espera === modo ? null : modo })),
     [mudar],
   );
 
@@ -621,6 +649,7 @@ export function Deck({ canal = null, qrControle, urlControle }: DeckProps) {
       if (e.key === "f" || e.key === "F") return telaCheia();
       if (e.key === "b" || e.key === "B" || e.key === ".") return alternarEspera("preto");
       if (e.key === "l" || e.key === "L") return alternarEspera("logo");
+      if ((e.key === "q" || e.key === "Q") && qrCapa) return alternarEspera("qr");
       if (indice) return;
       const i = posRef.current;
       if (["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"].includes(e.key)) {
@@ -639,7 +668,7 @@ export function Deck({ canal = null, qrControle, urlControle }: DeckProps) {
     };
     window.addEventListener("keydown", tecla);
     return () => window.removeEventListener("keydown", tecla);
-  }, [indice, irPara, telaCheia, alternarEspera, mudar]);
+  }, [indice, irPara, telaCheia, alternarEspera, mudar, qrCapa]);
 
   /* Os controles somem depois de um tempo sem mexer o mouse, para não aparecer no telão. */
   useEffect(() => {
@@ -672,6 +701,7 @@ export function Deck({ canal = null, qrControle, urlControle }: DeckProps) {
     vivo.conexao === "ao-vivo" ? "Tempo real" : vivo.conexao === "conectando" ? "Conectando" : "Sem conexão";
 
   return (
+    <QrDaPlateia.Provider value={qrCapa}>
     <div className={s.deck} data-pronto={pronto ? "1" : undefined}>
       <div ref={rolagem} className={s.rolagem}>
         {SLIDES.map((t, i) => (
@@ -705,7 +735,15 @@ export function Deck({ canal = null, qrControle, urlControle }: DeckProps) {
         <span style={{ transform: `scaleX(${(ativo + 1) / TOTAL})` }} />
       </div>
 
-      {estado.espera ? (
+      {estado.espera === "qr" && qrCapa ? (
+        <div className={s.espera} data-modo="qr" role="status" aria-label="QR para acompanhar pelo celular">
+          <div className={s.qrGrande} dangerouslySetInnerHTML={{ __html: qrCapa.svg }} />
+          <p className={s.qrGrandeTexto}>
+            <strong>Acompanhe pelo celular</strong>
+            Aponte a câmera para o QR. Você vê os slides no seu telefone, no ritmo da apresentação.
+          </p>
+        </div>
+      ) : estado.espera && estado.espera !== "qr" ? (
         <div className={s.espera} data-modo={estado.espera} role="status" aria-label="Tela em espera">
           {estado.espera === "logo" ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -803,7 +841,7 @@ export function Deck({ canal = null, qrControle, urlControle }: DeckProps) {
               Iniciar telão em tela cheia
             </button>
             <p className={s.inicioTeclas}>
-              → avança · ← volta · B tela preta · L logo · I índice · F tela cheia · Esc fecha
+              → avança · ← volta · Q QR da plateia · B tela preta · L logo · I índice · F tela cheia · Esc fecha
             </p>
           </div>
           {qrControle ? (
@@ -814,6 +852,58 @@ export function Deck({ canal = null, qrControle, urlControle }: DeckProps) {
           ) : null}
         </div>
       ) : null}
+    </div>
+    </QrDaPlateia.Provider>
+  );
+}
+
+/* ── Plateia ───────────────────────────────────────────────────────────── */
+
+/**
+ * Página de quem acompanha pelo celular: só o slide em que o telão está.
+ * Não há teclado, botão nem rolagem entre slides; dá para rolar dentro do
+ * slide quando ele é mais alto que a tela, e mais nada.
+ */
+export function Plateia({ canal }: { canal: string }) {
+  const { estado, conectado, aoVivo } = usePlateia(canal, TOTAL);
+  const rolagem = useRef<HTMLDivElement>(null);
+  const i = estado?.i ?? 0;
+  const t = SLIDES[i];
+
+  useEffect(() => {
+    rolagem.current?.scrollTo({ top: 0 });
+  }, [i]);
+
+  return (
+    <div className={`${s.deck} ${s.plateia}`} data-pronto="1">
+      <div ref={rolagem} className={s.rolagem}>
+        <section key={t.id} id={t.id} data-tema={t.tema} data-on="1" className={`${s.slide} ${s.plateiaSlide}`} aria-label={`${t.secao}: ${t.nome}`}>
+          {t.fundo}
+          <header className={s.topo}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={LOGO[t.tema]} alt="SOMMA" className={s.logo} />
+            <span className={s.topoSecao}>{t.secao}</span>
+          </header>
+          <div className={s.miolo}>{t.conteudo(true)}</div>
+          <footer className={s.pe}>
+            <span>Insider 2027 / Alinhamento interno</span>
+            <span>
+              {dois(i + 1)} <i>/ {dois(TOTAL)}</i>
+            </span>
+          </footer>
+        </section>
+      </div>
+
+      {estado?.espera && estado.espera !== "qr" ? (
+        <div className={s.espera} data-modo="logo" role="status" aria-label="Apresentação em pausa">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo-somma.svg" alt="SOMMA" />
+        </div>
+      ) : null}
+
+      <p className={s.plateiaAviso} data-ok={aoVivo ? "1" : undefined} role="status" aria-live="polite">
+        <i /> {aoVivo ? "Ao vivo" : conectado ? "Aguardando a apresentação" : "Conectando"}
+      </p>
     </div>
   );
 }

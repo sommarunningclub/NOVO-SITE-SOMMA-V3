@@ -296,8 +296,13 @@
 
 .atalhos {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.atalhos button {
+  padding-inline: 4px;
+  font-size: 12.5px;
+  line-height: 1.15;
 }
 .atalhos button,
 .linhaBotoes button,
