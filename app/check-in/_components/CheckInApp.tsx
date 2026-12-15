@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowUpRight, Calendar, Check, ChevronRight, Clock, Coffee, Gift, Heart, Loader2, Lock, MapPin, Sparkles, Users } from 'lucide-react'
+import { ArrowUpRight, Calendar, Check, ChevronRight, Clock, Coffee, Dumbbell, Gift, Heart, Loader2, Lock, MapPin, Sparkles, Ticket, Users } from 'lucide-react'
 import { Agenda } from './Agenda'
 import { CartaoApadrinhar } from './Apadrinhar'
 import { BarraNav, Grupo, IconeQuadrado, Linha, LinhaAceite, Segmentado } from './ios'
@@ -71,7 +71,7 @@ export function CheckInApp({ slug, eventoInicial }: { slug?: string; eventoInici
   const [eventos, setEventos] = useState<Evento[]>(eventoInicial ? [eventoInicial] : [])
   const [loadingEventos, setLoadingEventos] = useState(!eventoInicial)
   const [eventoSelecionado, setEventoSelecionado] = useState<Evento | null>(eventoInicial ?? null)
-  const extras = extrasDoEvento(eventoSelecionado?.id)
+  const extras = extrasDoEvento(eventoSelecionado?.id, eventoSelecionado?.titulo)
   // Passos: evento, pelotão (só corrida), café (só evento com café compartilhado), dados.
   const passoPelotao = eventoSelecionado?.tipo === 'personalizado' ? 0 : 2
   const passoCafe = extras?.cafe ? (passoPelotao ? 3 : 2) : 0
@@ -245,6 +245,11 @@ export function CheckInApp({ slug, eventoInicial }: { slug?: string; eventoInici
           setError(errorData.error || 'Você já está inscrito neste evento.')
           return
         }
+        if (response.status === 410) {
+          setError(errorData.error || 'As vagas acabaram.')
+          setEventoSelecionado(prev => (prev ? { ...prev, vagasRestantes: 0, esgotado: true } : prev))
+          return
+        }
         throw new Error(errorData.error || 'Erro ao salvar check-in')
       }
 
@@ -302,7 +307,7 @@ export function CheckInApp({ slug, eventoInicial }: { slug?: string; eventoInici
     )
   }
 
-  const checkinTravado = eventoSelecionado.bloqueado || eventoSelecionado.encerrado
+  const checkinTravado = eventoSelecionado.bloqueado || eventoSelecionado.encerrado || eventoSelecionado.esgotado
 
   const ev = eventoSelecionado
   const pelotaoEscolhido = pelotons.find(p => p.id === formData.peloton)
@@ -350,7 +355,7 @@ export function CheckInApp({ slug, eventoInicial }: { slug?: string; eventoInici
                 <div className="overflow-hidden rounded-[18px] bg-gradient-to-br from-[#FF2C03] via-[#FF4A12] to-[#FF8A1F] p-5 sm:p-7">
                   {extras?.chamada ? (
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-black/20 px-2.5 py-1 text-[12px] font-semibold text-white">
-                      <Heart className="h-3 w-3 fill-white" /> {extras.chamada.selo}
+                      <IconeSelo icone={extras.chamada.icone} /> {extras.chamada.selo}
                     </span>
                   ) : (
                     <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-white/80">Somma Running Club</p>
@@ -390,6 +395,12 @@ export function CheckInApp({ slug, eventoInicial }: { slug?: string; eventoInici
                       <span className="block text-[16px]">{ev.local}</span>
                     </Linha>
                   )}
+                  {ev.capacidade ? (
+                    <Linha icone={<IconeQuadrado cor="#BF5AF2"><Ticket /></IconeQuadrado>}>
+                      <span className="block text-[13px] text-[var(--ck-sec)]">Vagas</span>
+                      <span className={`block text-[16px] ${ev.esgotado ? 'text-[#FF6961]' : ''}`}>{textoVagas(ev)}</span>
+                    </Linha>
+                  ) : null}
                 </Grupo>
 
                 {extras?.solidario ? (
@@ -710,7 +721,11 @@ export function CheckInApp({ slug, eventoInicial }: { slug?: string; eventoInici
               className="flex h-[50px] w-full items-center justify-center gap-2 rounded-[14px] bg-white/10 text-[17px] font-semibold text-white/40"
             >
               <Lock className="h-4 w-4" />
-              {eventoSelecionado.encerrado ? 'Check-in encerrado' : 'Check-in em breve'}
+              {eventoSelecionado.encerrado
+                ? 'Check-in encerrado'
+                : eventoSelecionado.esgotado
+                  ? 'Vagas esgotadas'
+                  : 'Check-in em breve'}
             </button>
           ) : step === passoDados ? (
             <button
@@ -758,6 +773,19 @@ function TituloPasso({ passo, total, titulo, apoio }: { passo: number; total: nu
       <p className="mt-1 text-[15px] text-[var(--ck-sec)]">{apoio}</p>
     </div>
   )
+}
+
+/** "Restam 12 de 20 vagas", "Última vaga!", "Esgotadas (20 vagas)". */
+function textoVagas(ev: Evento): string {
+  if (!ev.capacidade) return ''
+  if (ev.esgotado) return `Esgotadas (${ev.capacidade} vagas)`
+  if (ev.vagasRestantes === null) return `${ev.capacidade} vagas`
+  if (ev.vagasRestantes === 1) return `Última vaga! (de ${ev.capacidade})`
+  return `Restam ${ev.vagasRestantes} de ${ev.capacidade} vagas`
+}
+
+function IconeSelo({ icone }: { icone?: 'coracao' | 'treino' }) {
+  return icone === 'treino' ? <Dumbbell className="h-3 w-3" /> : <Heart className="h-3 w-3 fill-current" />
 }
 
 function textoContagemCafe(n: number | undefined): string {
@@ -1084,8 +1112,9 @@ function CartaoEvento({ evento, indice }: { evento: Evento; indice: number }) {
   // o status de check-in (inclusive "bloqueado") não vale para ele: quem
   // controla inscrição ali é a própria página.
   const lp = lpSegura(evento.lpUrl)
-  const travado = !lp && evento.bloqueado
-  const chamada = extrasDoEvento(evento.id)?.chamada
+  const esgotado = !lp && evento.esgotado
+  const travado = !lp && (evento.bloqueado || esgotado)
+  const chamada = extrasDoEvento(evento.id, evento.titulo)?.chamada
   const descricao = evento.descricao || chamada?.texto || null
   const destino = lp ?? caminhoCheckIn(evento)
   const [, m, d] = evento.dataEvento.split('-').map(Number)
@@ -1114,7 +1143,11 @@ function CartaoEvento({ evento, indice }: { evento: Evento; indice: number }) {
             travado ? 'bg-white/10 text-[var(--ck-sec)]' : 'bg-black/20 text-white'
           }`}
         >
-          {travado ? (
+          {esgotado ? (
+            <>
+              <Lock className="h-3 w-3" /> Vagas esgotadas
+            </>
+          ) : travado ? (
             <>
               <Lock className="h-3 w-3" /> Check-in em breve
             </>
@@ -1136,7 +1169,7 @@ function CartaoEvento({ evento, indice }: { evento: Evento; indice: number }) {
               travado ? 'bg-white/10 text-[var(--ck-sec)]' : 'bg-black/20 text-white'
             }`}
           >
-            <Heart className="h-3 w-3 fill-current" /> {chamada.selo}
+            <IconeSelo icone={chamada.icone} /> {chamada.selo}
           </span>
         ) : null}
         <div className="mt-3 flex items-center gap-3.5">
@@ -1181,13 +1214,18 @@ function CartaoEvento({ evento, indice }: { evento: Evento; indice: number }) {
               <span className="min-w-0 truncate">{evento.local}</span>
             )}
           </li>
+          {evento.capacidade && !lp ? (
+            <li className={`flex items-center gap-2.5 py-2.5 ${esgotado ? 'text-[#FF6961]' : ''}`}>
+              <Ticket className="h-4 w-4 shrink-0 text-[var(--ck-sec)]" /> {textoVagas(evento)}
+            </li>
+          ) : null}
         </ul>
       </div>
 
       <div className="p-4 pt-2 sm:p-5 sm:pt-2">
         {travado ? (
           <span className="pointer-events-none flex h-[50px] w-full items-center justify-center gap-2 rounded-[14px] bg-white/10 text-[17px] font-semibold text-white/40">
-            <Lock className="h-4 w-4" /> Check-in indisponível no momento
+            <Lock className="h-4 w-4" /> {esgotado ? 'Vagas esgotadas' : 'Check-in indisponível no momento'}
           </span>
         ) : lp ? (
           <a

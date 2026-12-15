@@ -15,7 +15,13 @@ export type ItemCafe = {
 
 export type ExtrasEvento = {
   /** Selo e frase do topo do passo 1. */
-  chamada?: { selo: string; titulo: string; texto: string }
+  chamada?: {
+    selo: string
+    titulo: string
+    texto: string
+    /** Ícone do selo: coração (padrão, corre solidário) ou halter (treino). */
+    icone?: 'coracao' | 'treino'
+  }
   solidario?: {
     instituicao: string
     /** Perfil no Instagram, sem @. */
@@ -108,14 +114,41 @@ export function linkInstagram(usuario: string | null | undefined): string | null
   return usuario && /^[a-z0-9._]{1,30}$/i.test(usuario) ? `https://www.instagram.com/${usuario}/` : null
 }
 
+/**
+ * Treino de HYROX: vale para todo evento com "HYROX" no título, criado na
+ * gestão como "personalizado" (sem pelotão) e com `capacidade` (vagas).
+ */
+const TREINO_HYROX: ExtrasEvento = {
+  chamada: {
+    selo: 'Treino HYROX',
+    icone: 'treino',
+    titulo: 'Treinão de HYROX',
+    texto:
+      'Corrida e estações funcionais num treino de HYROX com a equipe da Evolve. As vagas são limitadas: garanta a sua.',
+  },
+  destaques: [
+    { rotulo: 'Aula de HYROX com a Evolve', detalhe: 'corrida + estações funcionais', logo: `${ASSETS}/evolve-simbolo.svg` },
+    { rotulo: 'Vagas limitadas', detalhe: 'o check-in fecha quando lotar' },
+    { rotulo: 'Leve sua garrafa de água' },
+  ],
+}
+
+export function ehTreinoHyrox(titulo: string | null | undefined): boolean {
+  return !!titulo && /hyrox/i.test(titulo)
+}
+
 const POR_EVENTO: Record<string, ExtrasEvento> = {
   // Somma Day [ÚLTIMO DO ANO], sábado 05/12/2026 (criado na gestão em 03/12).
   '559d0204-7437-42e1-b94e-09c48a222987': SOMMA_DAY_2026_12_05,
 }
 
-export function extrasDoEvento(eventoId: string | null | undefined): ExtrasEvento | null {
-  if (!eventoId) return null
-  return POR_EVENTO[eventoId] ?? null
+export function extrasDoEvento(
+  eventoId: string | null | undefined,
+  titulo?: string | null,
+): ExtrasEvento | null {
+  if (eventoId && POR_EVENTO[eventoId]) return POR_EVENTO[eventoId]
+  if (ehTreinoHyrox(titulo)) return TREINO_HYROX
+  return null
 }
 
 export function rotuloItemCafe(extras: ExtrasEvento | null, item: string, outro?: string | null): string {

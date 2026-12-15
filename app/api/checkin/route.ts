@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServiceSupabase } from '@/lib/supabase'
 import { registrarAceites } from '@/lib/aceites/registrar'
 import { ITEM_OUTROS, extrasDoEvento, limparItemOutro } from '@/lib/check-in/extras'
+import { MENSAGEM_ESGOTADO, contarInscritos, dentroDasVagas } from '@/lib/check-in/vagas'
 
 export const dynamic = 'force-dynamic'
 
@@ -79,6 +80,19 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // Evento com vagas contadas (eventos.capacidade): recusa quando lotou.
+    let capacidade: number | null = null
+    if (evento_id) {
+      const { data: ev } = await supabase.from('eventos').select('capacidade').eq('id', evento_id).maybeSingle()
+      capacidade = typeof ev?.capacidade === 'number' && ev.capacidade > 0 ? ev.capacidade : null
+      if (capacidade) {
+        const inscritos = (await contarInscritos(supabase, [evento_id]))[evento_id] ?? 0
+        if (inscritos >= capacidade) {
+          return NextResponse.json({ error: MENSAGEM_ESGOTADO, esgotado: true }, { status: 410 })
+        }
+      }
+    }
+
     // Inserir na tabela checkins
     const { data, error } = await supabase
       .from('checkins')
@@ -105,6 +119,17 @@ export async function POST(request: NextRequest) {
         { error: `Erro ao salvar check-in: ${error.message}` },
         { status: 500 }
       )
+    }
+
+    // Duas pessoas podem ter passado pela conta acima ao mesmo tempo: quem
+    // chegou depois do limite tem o registro apagado e recebe "esgotado".
+    const checkinId = data?.[0]?.id
+    if (capacidade && evento_id && checkinId) {
+      const ficou = await dentroDasVagas(supabase, evento_id, capacidade, checkinId)
+      if (!ficou) {
+        await supabase.from('checkins').delete().eq('id', checkinId)
+        return NextResponse.json({ error: MENSAGEM_ESGOTADO, esgotado: true }, { status: 410 })
+      }
     }
 
     // A escolha do café não pode derrubar o check-in, que já foi gravado:

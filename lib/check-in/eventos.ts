@@ -17,6 +17,12 @@ export type Evento = {
   bloqueado: boolean
   dataEvento: string
   horarioInicio: string
+  /** Total de vagas (eventos.capacidade). null = sem limite. */
+  capacidade: number | null
+  /** Vagas que ainda restam, quando a contagem veio de /api/eventos. */
+  vagasRestantes: number | null
+  /** Tem limite e já lotou. */
+  esgotado: boolean
 }
 
 type EventoRow = {
@@ -31,6 +37,8 @@ type EventoRow = {
   lp_url?: string | null
   tipo?: 'corrida' | 'personalizado' | null
   checkin_status?: string | null
+  capacidade?: number | null
+  vagas_restantes?: number | null
 }
 
 export function formatarData(dataStr: string): string {
@@ -66,6 +74,8 @@ export function lpSegura(url: string | null): string | null {
 }
 
 export function mapearEvento(row: EventoRow, opts?: { historico?: boolean }): Evento {
+  const capacidade = typeof row.capacidade === 'number' && row.capacidade > 0 ? row.capacidade : null
+  const vagasRestantes = capacidade !== null && typeof row.vagas_restantes === 'number' ? row.vagas_restantes : null
   return {
     id: row.id,
     slug: slugDoEvento({ slug: row.slug, titulo: row.titulo }),
@@ -81,6 +91,9 @@ export function mapearEvento(row: EventoRow, opts?: { historico?: boolean }): Ev
     bloqueado: row.checkin_status === 'bloqueado',
     dataEvento: row.data_evento,
     horarioInicio: opts?.historico ? '' : row.horario_inicio || '',
+    capacidade,
+    vagasRestantes,
+    esgotado: vagasRestantes === 0,
   }
 }
 
@@ -89,7 +102,7 @@ export function encontrarEventoPorSlug(eventos: Evento[], slug: string): Evento 
 }
 
 const CAMPOS =
-  'id, titulo, slug, data_evento, horario_inicio, local, local_url, lp_url, tipo, checkin_status, descricao'
+  'id, titulo, slug, data_evento, horario_inicio, local, local_url, lp_url, tipo, checkin_status, descricao, capacidade'
 
 /** Leitura pública para metadata e a página `/check-in/[slug]`. */
 export async function buscarEventoPublicoPorSlug(slug: string): Promise<Evento | null> {
