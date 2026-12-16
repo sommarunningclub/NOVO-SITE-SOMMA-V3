@@ -89,6 +89,8 @@ const nextConfig = {
       "jogos",
       // ranking ao vivo do Desafio Michelob Ultra (20/11/2026)
       "ranking",
+      // Ultra Social Club, Season 02 (16/12/2026)
+      "season-02",
     ];
     return {
       beforeFiles: [
