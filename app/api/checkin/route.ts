@@ -3,6 +3,7 @@ import { getServiceSupabase } from '@/lib/supabase'
 import { registrarAceites } from '@/lib/aceites/registrar'
 import { ITEM_OUTROS, extrasDoEvento, limparItemOutro } from '@/lib/check-in/extras'
 import { MENSAGEM_ESGOTADO, contarInscritos, dentroDasVagas } from '@/lib/check-in/vagas'
+import { enviaConfirmacaoDeCheckin, enviarConfirmacaoCheckin, type EventoCheckin } from '@/lib/emails/check-in-confirmacao'
 
 export const dynamic = 'force-dynamic'
 
@@ -82,8 +83,14 @@ export async function POST(request: NextRequest) {
 
     // Evento com vagas contadas (eventos.capacidade): recusa quando lotou.
     let capacidade: number | null = null
+    let evento: EventoCheckin | null = null
     if (evento_id) {
-      const { data: ev } = await supabase.from('eventos').select('capacidade').eq('id', evento_id).maybeSingle()
+      const { data: ev } = await supabase
+        .from('eventos')
+        .select('id, titulo, data_evento, horario_inicio, local, local_url, capacidade')
+        .eq('id', evento_id)
+        .maybeSingle()
+      if (ev) evento = ev as EventoCheckin
       capacidade = typeof ev?.capacidade === 'number' && ev.capacidade > 0 ? ev.capacidade : null
       if (capacidade) {
         const inscritos = (await contarInscritos(supabase, [evento_id]))[evento_id] ?? 0
@@ -160,6 +167,15 @@ export async function POST(request: NextRequest) {
       email,
       eventoId: evento_id || null,
     })
+
+    // E-mail com data, horário e endereço. Falhar aqui não desfaz o check-in.
+    if (evento && checkinId && enviaConfirmacaoDeCheckin(evento)) {
+      try {
+        await enviarConfirmacaoCheckin({ checkinId, nome: nome_completo, email, evento })
+      } catch (e) {
+        console.error('[site] E-mail de confirmação do check-in falhou:', e)
+      }
+    }
 
     return NextResponse.json(
       { success: true, data },
